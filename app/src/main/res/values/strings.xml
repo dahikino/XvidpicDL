@@ -1,3 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">XvidpicDL</string>
+    <string name="app_description">Téléchargeur de médias X/Twitter</string>
+    <string name="url_hint">URL du tweet</string>
+    <string name="url_placeholder">https://x.com/user/status/...</string>
+    <string name="download">Télécharger</string>
+    <string name="extracting">Extraction...</string>
+    <string name="paste">Coller</string>
+    <string name="clear">Effacer</string>
+    <string name="media_found">Médias trouvés</string>
+    <string name="video">Vidéo</string>
+    <string name="image">Image</string>
+    <string name="gif">GIF</string>
+    <string name="download_complete">Téléchargement terminé</string>
+    <string name="download_failed">Échec du téléchargement</string>
+    <string name="invalid_url">URL Twitter/X invalide</string>
+    <string name="empty_url">Veuillez entrer une URL</string>
 </resources>
