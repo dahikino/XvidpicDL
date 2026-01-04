@@ -59,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.domain.model.MediaType
+import com.dl.xvidpicdl.util.PlatformDetector
 
 @Composable
 fun MainScreen(
@@ -116,7 +117,7 @@ fun MainScreen(
         ) {
             // Header
             Text(
-                text = "X/Twitter Downloader",
+                text = "Media Downloader",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -124,9 +125,16 @@ fun MainScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Téléchargez des vidéos et images depuis X/Twitter",
+                text = "Téléchargez des vidéos et images depuis",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Text(
+                text = "𝕏 Twitter • 🎵 TikTok • 📷 Instagram",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
 
@@ -136,8 +144,19 @@ fun MainScreen(
             OutlinedTextField(
                 value = uiState.url,
                 onValueChange = { viewModel.updateUrl(it) },
-                label = { Text("URL du tweet") },
-                placeholder = { Text("https://x.com/user/status/...") },
+                label = {
+                    val platformIcon = when (uiState.detectedPlatform) {
+                        PlatformDetector.Platform.TWITTER -> "𝕏 "
+                        PlatformDetector.Platform.TIKTOK -> "🎵 "
+                        PlatformDetector.Platform.INSTAGRAM -> "📷 "
+                        else -> ""
+                    }
+                    Text("${platformIcon}URL du contenu")
+                },
+                placeholder = {
+                    val example = PlatformDetector.getExampleUrl(uiState.detectedPlatform)
+                    Text(example)
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 enabled = !uiState.isLoading,
@@ -223,7 +242,10 @@ fun MainScreen(
                         contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
                         items(uiState.mediaItems) { mediaItem ->
-                            MediaItemCard(mediaItem = mediaItem)
+                            MediaItemCard(
+                                mediaItem = mediaItem,
+                                onClick = { viewModel.openMediaFile(mediaItem) }
+                            )
                         }
                     }
                 }
@@ -244,9 +266,16 @@ fun MainScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Collez une URL de tweet pour commencer",
+                        text = "Collez une URL pour commencer",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Twitter • TikTok • Instagram",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -257,13 +286,22 @@ fun MainScreen(
 }
 
 @Composable
-fun MediaItemCard(mediaItem: MediaItem) {
+fun MediaItemCard(
+    mediaItem: MediaItem,
+    onClick: () -> Unit = {}
+) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
+        onClick = if (mediaItem.status == DownloadStatus.COMPLETED) {
+            onClick
+        } else {
+            {}
+        }
     ) {
         Row(
             modifier = Modifier
@@ -308,6 +346,16 @@ fun MediaItemCard(mediaItem: MediaItem) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                // Display quality for videos
+                if (mediaItem.type == MediaType.VIDEO && mediaItem.qualityLabel.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "📺 ${mediaItem.qualityLabel} (${mediaItem.resolution})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 if (mediaItem.status == DownloadStatus.DOWNLOADING) {
                     Spacer(modifier = Modifier.height(8.dp))

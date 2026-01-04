@@ -7,6 +7,7 @@ class XvidpicDLApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // YoutubeDL sera initialisé lors de la première extraction
     }
 
     companion object {

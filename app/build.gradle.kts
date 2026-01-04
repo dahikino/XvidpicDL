@@ -45,6 +45,9 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 
@@ -78,6 +81,17 @@ dependencies {
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+
+    // YoutubeDL for media extraction - version 0.18.1 compilée localement
+    implementation(files("../libs/youtubedl-common-0.18.1.aar"))
+    implementation(files("../libs/youtubedl-android-0.18.1.aar"))
+
+    // Dépendances requises par youtubedl-android 0.18.1
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.15.2")
+    implementation("com.google.code.gson:gson:2.10.1")
+    implementation("commons-io:commons-io:2.11.0")
+    implementation("org.apache.commons:commons-compress:1.23.0")
+    implementation("org.tukaani:xz:1.9")
 
     // Testing
     testImplementation(libs.junit)
