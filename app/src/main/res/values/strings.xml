@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MediaDL</string>
-    <string name="app_description">Téléchargeur multi-plateforme</string>
+    <string name="app_name">XvidpicDL</string>
+    <string name="app_description">Téléchargeur multi-plateforme de médias</string>
     <string name="url_hint">URL du contenu</string>
     <string name="url_placeholder">https://...</string>
     <string name="download">Télécharger</string>
