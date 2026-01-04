@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit
 
 object NetworkModule {
 
-    // fxtwitter API - Free, no auth required
-    private const val FX_TWITTER_API_URL = "https://api.fxtwitter.com/"
+    // Backend XvidpicDL sur VPS Contabo
+    private const val BACKEND_API_URL = "http://82.208.21.141/"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -30,13 +30,13 @@ object NetworkModule {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private val retrofit = Retrofit.Builder()
-        .baseUrl(FX_TWITTER_API_URL)
+    private val backendRetrofit = Retrofit.Builder()
+        .baseUrl(BACKEND_API_URL)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    val twitterApi: TwitterApi = retrofit.create(TwitterApi::class.java)
+    val backendApi: BackendApi = backendRetrofit.create(BackendApi::class.java)
 
     val downloadClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)

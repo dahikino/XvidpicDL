@@ -3,6 +3,28 @@ package com.dl.xvidpicdl.domain.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+// Backend API models
+@Serializable
+data class BackendRequest(
+    val url: String
+)
+
+@Serializable
+data class BackendResponse(
+    val status: String,
+    val platform: String,
+    val media: List<BackendMediaItem>
+)
+
+@Serializable
+data class BackendMediaItem(
+    val url: String,
+    val type: String,
+    val thumbnail: String? = null,
+    val title: String? = null,
+    val quality: String? = null
+)
+
 // fxtwitter API response models
 @Serializable
 data class FxTwitterResponse(
