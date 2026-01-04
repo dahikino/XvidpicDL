@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(nix-shell:*)",
+      "Bash(curl:*)",
+      "Bash(python3 -m json.tool)",
+      "Bash(ssh root@82.208.21.141 \"mkdir -p /opt/xvidpicdl && ls -la /opt/\")"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
