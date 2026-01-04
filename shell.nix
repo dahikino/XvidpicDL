@@ -81,6 +81,8 @@
     coreutils
     procps
     util-linux
+    patchelf
+    autoPatchelfHook
   ];
 
   multiPkgs = pkgs: with pkgs; [
