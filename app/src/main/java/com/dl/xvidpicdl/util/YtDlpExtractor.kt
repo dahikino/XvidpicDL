@@ -35,6 +35,14 @@ class YtDlpExtractor(private val context: Context) {
 
                 // Pour Twitter/X spécifiquement
                 addOption("--extractor-args", "twitter:api=syndication")
+
+                // Pour Instagram - essayer de récupérer tous les types de médias
+                if (tweetUrl.contains("instagram.com") || tweetUrl.contains("instagr.am")) {
+                    // Forcer l'extraction de tous les formats disponibles
+                    addOption("--format", "best")
+                    // Essayer de récupérer toutes les informations
+                    addOption("--write-info-json")
+                }
             }
 
             android.util.Log.d("YtDlpExtractor", "📡 Envoi de la requête à yt-dlp...")
