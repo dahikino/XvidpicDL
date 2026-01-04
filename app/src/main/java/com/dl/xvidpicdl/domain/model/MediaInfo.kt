@@ -3,35 +3,51 @@ package com.dl.xvidpicdl.domain.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+// fxtwitter API response models
 @Serializable
-data class CobaltRequest(
-    val url: String,
-    val videoQuality: String = "1080",
-    val audioFormat: String = "mp3",
-    val filenameStyle: String = "basic",
-    val downloadMode: String = "auto",
-    val twitterGif: Boolean = true
+data class FxTwitterResponse(
+    val code: Int? = null,
+    val message: String? = null,
+    val tweet: FxTweet? = null
 )
 
 @Serializable
-data class CobaltResponse(
-    val status: String,
+data class FxTweet(
     val url: String? = null,
-    val picker: List<PickerItem>? = null,
-    val filename: String? = null,
-    val error: CobaltError? = null
+    val text: String? = null,
+    val author: FxAuthor? = null,
+    val media: FxMedia? = null
 )
 
 @Serializable
-data class PickerItem(
-    val type: String,
-    val url: String,
-    val thumb: String? = null
+data class FxAuthor(
+    val name: String? = null,
+    val screen_name: String? = null
 )
 
 @Serializable
-data class CobaltError(
-    val code: String? = null
+data class FxMedia(
+    val all: List<FxMediaItem>? = null,
+    val photos: List<FxPhoto>? = null,
+    val videos: List<FxVideo>? = null
+)
+
+@Serializable
+data class FxMediaItem(
+    val type: String? = null,
+    val url: String? = null
+)
+
+@Serializable
+data class FxPhoto(
+    val url: String? = null
+)
+
+@Serializable
+data class FxVideo(
+    val url: String? = null,
+    val thumbnail_url: String? = null,
+    val duration: Double? = null  // Duration peut être décimal (ex: 142.315)
 )
 
 data class MediaItem(
@@ -42,7 +58,10 @@ data class MediaItem(
     val type: MediaType,
     val filename: String,
     val status: DownloadStatus = DownloadStatus.PENDING,
-    val progress: Int = 0
+    val progress: Int = 0,
+    val resolution: String = "Unknown",
+    val qualityLabel: String = "",
+    val fileUri: String? = null  // URI du fichier téléchargé
 )
 
 enum class MediaType {

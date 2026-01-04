@@ -44,7 +44,7 @@ class DownloadManager(private val context: Context) {
             val contentLength = body.contentLength()
             val inputStream = body.byteStream()
 
-            val saved = saveToGallery(
+            val savedUri = saveToGallery(
                 context = context,
                 filename = mediaItem.filename,
                 mediaType = mediaItem.type,
@@ -54,8 +54,8 @@ class DownloadManager(private val context: Context) {
                 // Progress updates would require a more complex callback mechanism
             }
 
-            if (saved) {
-                emit(mediaItem.copy(status = DownloadStatus.COMPLETED, progress = 100))
+            if (savedUri != null) {
+                emit(mediaItem.copy(status = DownloadStatus.COMPLETED, progress = 100, fileUri = savedUri))
             } else {
                 emit(mediaItem.copy(status = DownloadStatus.FAILED))
             }
@@ -73,7 +73,7 @@ class DownloadManager(private val context: Context) {
         inputStream: java.io.InputStream,
         contentLength: Long,
         onProgress: (Int) -> Unit
-    ): Boolean {
+    ): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 // Use MediaStore for Android 10+
@@ -103,7 +103,7 @@ class DownloadManager(private val context: Context) {
                 }
 
                 val uri = contentResolver.insert(collection, contentValues)
-                    ?: return false
+                    ?: return null
 
                 contentResolver.openOutputStream(uri)?.use { outputStream ->
                     val buffer = ByteArray(8192)
@@ -124,7 +124,7 @@ class DownloadManager(private val context: Context) {
                 contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 contentResolver.update(uri, contentValues, null, null)
 
-                true
+                uri.toString()
             } else {
                 // Legacy storage for older Android versions
                 val directory = when (mediaType) {
@@ -158,11 +158,11 @@ class DownloadManager(private val context: Context) {
                     }
                 }
 
-                true
+                android.net.Uri.fromFile(file).toString()
             }
         } catch (e: Exception) {
             e.printStackTrace()
-            false
+            null
         }
     }
 }

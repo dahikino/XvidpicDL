@@ -1,17 +1,16 @@
 package com.dl.xvidpicdl.data.api
 
-import com.dl.xvidpicdl.domain.model.CobaltRequest
-import com.dl.xvidpicdl.domain.model.CobaltResponse
-import retrofit2.http.Body
-import retrofit2.http.Header
-import retrofit2.http.POST
+import com.dl.xvidpicdl.domain.model.FxTwitterResponse
+import retrofit2.http.GET
+import retrofit2.http.Path
 
-interface CobaltApi {
+interface TwitterApi {
 
-    @POST("/")
+    // fxtwitter API: https://github.com/FixTweet/FxTwitter
+    // Format: https://api.fxtwitter.com/status/1234567890
+    @GET("{username}/status/{tweetId}")
     suspend fun getMediaInfo(
-        @Header("Accept") accept: String = "application/json",
-        @Header("Content-Type") contentType: String = "application/json",
-        @Body request: CobaltRequest
-    ): CobaltResponse
+        @Path("username") username: String,
+        @Path("tweetId") tweetId: String
+    ): FxTwitterResponse
 }

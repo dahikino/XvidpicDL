@@ -1,12 +1,16 @@
 package com.dl.xvidpicdl.ui
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dl.xvidpicdl.data.repository.MediaRepository
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.util.DownloadManager
+import com.dl.xvidpicdl.util.PlatformDetector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,23 +23,32 @@ data class MainUiState(
     val error: String? = null,
     val mediaItems: List<MediaItem> = emptyList(),
     val downloadedCount: Int = 0,
-    val showSuccess: Boolean = false
+    val showSuccess: Boolean = false,
+    val detectedPlatform: PlatformDetector.Platform = PlatformDetector.Platform.UNKNOWN
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val mediaRepository = MediaRepository()
+    private val mediaRepository = MediaRepository(application)
     private val downloadManager = DownloadManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     fun updateUrl(url: String) {
-        _uiState.update { it.copy(url = url, error = null) }
+        val platform = PlatformDetector.detectPlatform(url)
+        _uiState.update { it.copy(url = url, error = null, detectedPlatform = platform) }
     }
 
     fun clearUrl() {
-        _uiState.update { it.copy(url = "", error = null, mediaItems = emptyList()) }
+        _uiState.update {
+            it.copy(
+                url = "",
+                error = null,
+                mediaItems = emptyList(),
+                detectedPlatform = PlatformDetector.Platform.UNKNOWN
+            )
+        }
     }
 
     fun extractAndDownload() {
@@ -46,8 +59,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        if (!isValidTwitterUrl(url)) {
-            _uiState.update { it.copy(error = "URL Twitter/X invalide") }
+        if (!PlatformDetector.isValidUrl(url)) {
+            val platform = PlatformDetector.detectPlatform(url)
+            val message = if (platform == PlatformDetector.Platform.UNKNOWN) {
+                "URL invalide. Supporté: Twitter/X, TikTok, Instagram"
+            } else {
+                "Format d'URL ${platform.displayName} invalide"
+            }
+            _uiState.update { it.copy(error = message) }
             return
         }
 
@@ -104,13 +123,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(error = null) }
     }
 
-    private fun isValidTwitterUrl(url: String): Boolean {
-        val twitterPatterns = listOf(
-            "twitter.com",
-            "x.com",
-            "mobile.twitter.com",
-            "mobile.x.com"
-        )
-        return twitterPatterns.any { url.contains(it, ignoreCase = true) }
+    fun openMediaFile(mediaItem: MediaItem) {
+        if (mediaItem.fileUri == null) {
+            _uiState.update { it.copy(error = "Fichier non disponible") }
+            return
+        }
+
+        try {
+            val uri = Uri.parse(mediaItem.fileUri)
+            val mimeType = when (mediaItem.type) {
+                com.dl.xvidpicdl.domain.model.MediaType.VIDEO -> "video/*"
+                com.dl.xvidpicdl.domain.model.MediaType.GIF -> "image/gif"
+                com.dl.xvidpicdl.domain.model.MediaType.IMAGE -> "image/*"
+            }
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+            }
+
+            getApplication<Application>().startActivity(intent)
+        } catch (e: Exception) {
+            _uiState.update { it.copy(error = "Impossible d'ouvrir le fichier: ${e.message}") }
+        }
     }
+
 }

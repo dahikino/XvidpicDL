@@ -10,7 +10,8 @@ import java.util.concurrent.TimeUnit
 
 object NetworkModule {
 
-    private const val COBALT_API_URL = "https://api.cobalt.tools/"
+    // fxtwitter API - Free, no auth required
+    private const val FX_TWITTER_API_URL = "https://api.fxtwitter.com/"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -30,12 +31,12 @@ object NetworkModule {
         .build()
 
     private val retrofit = Retrofit.Builder()
-        .baseUrl(COBALT_API_URL)
+        .baseUrl(FX_TWITTER_API_URL)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    val cobaltApi: CobaltApi = retrofit.create(CobaltApi::class.java)
+    val twitterApi: TwitterApi = retrofit.create(TwitterApi::class.java)
 
     val downloadClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
