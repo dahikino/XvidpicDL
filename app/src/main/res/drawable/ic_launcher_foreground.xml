@@ -1,70 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <group
-        android:scaleX="0.8"
-        android:scaleY="0.8"
-        android:translateX="54"
-        android:translateY="54">
+    <!-- ========== FLÈCHE TRIANGLE - 10% PLUS PETIT (scale 0.9) ========== -->
+    <group android:translateX="54" android:translateY="61">
+        <group android:scaleX="0.19" android:scaleY="0.19">
+            <!-- Triangle pointant vers le bas avec effet glass -->
+            <path
+                android:pathData="M-70,-50 L70,-50 L0,60 Z"
+                android:strokeWidth="5"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineJoin="round">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="0"
+                        android:startY="-50"
+                        android:endX="0"
+                        android:endY="60"
+                        android:type="linear">
+                        <item android:offset="0" android:color="#66FFFFFF"/>
+                        <item android:offset="1" android:color="#1FFFFFFF"/>
+                    </gradient>
+                </aapt:attr>
+            </path>
 
-        <!-- Download Arrow Circle Background -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M0,0 m-28,0 a28,28 0 1,1 56,0 a28,28 0 1,1 -56,0" />
-
-        <!-- Download Arrow -->
-        <path
-            android:fillColor="#6200EE"
-            android:pathData="M-3,-15 L-3,5 L-10,5 L0,18 L10,5 L3,5 L3,-15 Z" />
-
-        <!-- Horizontal line (base) -->
-        <path
-            android:fillColor="#6200EE"
-            android:pathData="M-12,20 L12,20 L12,23 L-12,23 Z" />
-
-        <!-- Video icon (top left) -->
-        <group android:translateX="-16" android:translateY="-20">
+            <!-- Barre horizontale style glass -->
             <path
-                android:fillColor="#BB86FC"
-                android:pathData="M0,0 L6,0 L6,6 L0,6 Z" />
-            <path
-                android:fillColor="#03DAC6"
-                android:pathData="M6,2 L10,0 L10,6 L6,4 Z" />
-        </group>
-
-        <!-- Image icon (top right) -->
-        <group android:translateX="10" android:translateY="-20">
-            <path
-                android:fillColor="#BB86FC"
-                android:pathData="M0,0 L8,0 L8,6 L0,6 Z" />
-            <path
-                android:fillColor="#03DAC6"
-                android:pathData="M1,1 m-1,0 a1,1 0 1,1 2,0 a1,1 0 1,1 -2,0" />
-            <path
-                android:fillColor="#FFFFFF"
-                android:pathData="M0,4 L3,2 L6,4 L8,3 L8,6 L0,6 Z" />
-        </group>
-
-        <!-- X symbol (bottom left) -->
-        <group android:translateX="-18" android:translateY="8">
-            <path
-                android:fillColor="#03DAC6"
-                android:strokeWidth="1.5"
-                android:strokeColor="#03DAC6"
-                android:pathData="M0,0 L5,5 M5,0 L0,5" />
-        </group>
-
-        <!-- TikTok note symbol (bottom right) -->
-        <group android:translateX="14" android:translateY="8">
-            <path
-                android:fillColor="#BB86FC"
-                android:pathData="M3,0 L3,5 M3,2 Q5,1 7,2" />
-            <path
-                android:fillColor="#BB86FC"
-                android:pathData="M3,5 m-1.5,0 a1.5,1.5 0 1,1 3,0 a1.5,1.5 0 1,1 -3,0" />
+                android:pathData="M-70,80 h140 a12,12 0 0,1 12,12 v0 a12,12 0 0,1 -12,12 h-140 a12,12 0 0,1 -12,-12 v0 a12,12 0 0,1 12,-12 z"
+                android:strokeWidth="5"
+                android:strokeColor="#FFFFFF">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="0"
+                        android:startY="80"
+                        android:endX="0"
+                        android:endY="104"
+                        android:type="linear">
+                        <item android:offset="0" android:color="#66FFFFFF"/>
+                        <item android:offset="1" android:color="#1FFFFFFF"/>
+                    </gradient>
+                </aapt:attr>
+            </path>
         </group>
     </group>
+
+    <!-- ========== TROIS ICÔNES DE PLATEFORMES - 10% PLUS GROS (scale 1.1) ========== -->
+
+    <!-- INSTAGRAM (gauche) -->
+    <group android:translateX="21" android:translateY="26">
+        <group android:scaleX="0.232" android:scaleY="0.232">
+            <!-- Fond carré arrondi avec gradient Instagram -->
+            <path android:pathData="M-30,-30 h60 a15,15 0 0,1 15,15 v60 a15,15 0 0,1 -15,15 h-60 a15,15 0 0,1 -15,-15 v-60 a15,15 0 0,1 15,-15 z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:startX="-30"
+                        android:startY="30"
+                        android:endX="30"
+                        android:endY="-30"
+                        android:type="linear">
+                        <item android:offset="0" android:color="#FFFFDC80"/>
+                        <item android:offset="0.25" android:color="#FFF77737"/>
+                        <item android:offset="0.5" android:color="#FFF56040"/>
+                        <item android:offset="0.75" android:color="#FFC13584"/>
+                        <item android:offset="1" android:color="#FF833AB4"/>
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <!-- Cercle central (objectif) -->
+            <path
+                android:pathData="M0,0 m-13,0 a13,13 0 1,1 26,0 a13,13 0 1,1 -26,0"
+                android:strokeWidth="4"
+                android:strokeColor="#FFFFFF"
+                android:fillColor="#00000000"/>
+            <!-- Point flash -->
+            <circle cx="16" cy="-16" r="4" android:fillColor="#FFFFFF"/>
+        </group>
+    </group>
+
+    <!-- TIKTOK (centre) -->
+    <group android:translateX="54" android:translateY="23">
+        <group android:scaleX="0.232" android:scaleY="0.232">
+            <!-- Note de musique - Couche cyan (décalée gauche) -->
+            <group android:translateX="-3" android:translateY="0">
+                <path
+                    android:pathData="M6,-32 L6,12 Q6,24 -6,24 Q-18,24 -18,12 Q-18,0 -6,0 Q0,0 6,5 L6,-32"
+                    android:strokeWidth="7"
+                    android:strokeColor="#00F2EA"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:fillColor="#00000000"/>
+                <path
+                    android:pathData="M6,-32 Q6,-32 20,-26 Q30,-21 33,-14"
+                    android:strokeWidth="7"
+                    android:strokeColor="#00F2EA"
+                    android:strokeLineCap="round"
+                    android:fillColor="#00000000"/>
+            </group>
+            <!-- Note de musique - Couche rouge (décalée droite) -->
+            <group android:translateX="3" android:translateY="0">
+                <path
+                    android:pathData="M6,-32 L6,12 Q6,24 -6,24 Q-18,24 -18,12 Q-18,0 -6,0 Q0,0 6,5 L6,-32"
+                    android:strokeWidth="7"
+                    android:strokeColor="#FF0050"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:fillColor="#00000000"/>
+                <path
+                    android:pathData="M6,-32 Q6,-32 20,-26 Q30,-21 33,-14"
+                    android:strokeWidth="7"
+                    android:strokeColor="#FF0050"
+                    android:strokeLineCap="round"
+                    android:fillColor="#00000000"/>
+            </group>
+            <!-- Note de musique - Couche blanche (centre) -->
+            <path
+                android:pathData="M6,-32 L6,12 Q6,24 -6,24 Q-18,24 -18,12 Q-18,0 -6,0 Q0,0 6,5 L6,-32"
+                android:strokeWidth="7"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:fillColor="#00000000"/>
+            <path
+                android:pathData="M6,-32 Q6,-32 20,-26 Q30,-21 33,-14"
+                android:strokeWidth="7"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineCap="round"
+                android:fillColor="#00000000"/>
+        </group>
+    </group>
+
+    <!-- X / TWITTER (droite) -->
+    <group android:translateX="87" android:translateY="26">
+        <group android:scaleX="0.232" android:scaleY="0.232">
+            <!-- Fond cercle noir -->
+            <circle cx="0" cy="0" r="30" android:fillColor="#000000"/>
+            <!-- X stylisé -->
+            <path
+                android:pathData="M-12,-12 L12,12 M12,-12 L-12,12"
+                android:strokeWidth="5"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineCap="round"/>
+        </group>
+    </group>
+
+    <!-- Lignes décoratives en bas -->
+    <path
+        android:pathData="M21,97 L38,97"
+        android:strokeWidth="0.8"
+        android:strokeColor="#4DFFFFFF"
+        android:strokeLineCap="round"/>
+    <circle cx="54" cy="97" r="1.3" android:fillColor="#66FFFFFF"/>
+    <path
+        android:pathData="M70,97 L87,97"
+        android:strokeWidth="0.8"
+        android:strokeColor="#4DFFFFFF"
+        android:strokeLineCap="round"/>
+
 </vector>
