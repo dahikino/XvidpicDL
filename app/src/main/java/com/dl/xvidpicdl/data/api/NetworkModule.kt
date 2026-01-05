@@ -10,8 +10,11 @@ import java.util.concurrent.TimeUnit
 
 object NetworkModule {
 
-    // Backend XvidpicDL sur VPS Contabo
-    private const val BACKEND_API_URL = "http://82.208.21.141/"
+    // FxTwitter API
+    private const val FXTWITTER_API_URL = "https://api.fxtwitter.com/"
+
+    // TikWM API
+    private const val TIKWM_API_URL = "https://www.tikwm.com/api/"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -30,13 +33,22 @@ object NetworkModule {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private val backendRetrofit = Retrofit.Builder()
-        .baseUrl(BACKEND_API_URL)
+    // Retrofit pour FxTwitter
+    private val fxTwitterRetrofit = Retrofit.Builder()
+        .baseUrl(FXTWITTER_API_URL)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    val backendApi: BackendApi = backendRetrofit.create(BackendApi::class.java)
+    // Retrofit pour TikWM
+    private val tikWmRetrofit = Retrofit.Builder()
+        .baseUrl(TIKWM_API_URL)
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+
+    val fxTwitterApi: FxTwitterApi = fxTwitterRetrofit.create(FxTwitterApi::class.java)
+    val tikWmApi: TikWmApi = tikWmRetrofit.create(TikWmApi::class.java)
 
     val downloadClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)

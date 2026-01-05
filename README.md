@@ -1,10 +1,10 @@
-# MediaDL - Multi-Platform Media Downloader
+# XvidpicDL - Twitter & TikTok Media Downloader
 
-Application Android pour télécharger des vidéos et images depuis **Twitter/X**, **TikTok** et **Instagram**.
+Application Android pour télécharger des vidéos et images depuis **Twitter/X** et **TikTok**.
 
 ## 📱 Fonctionnalités
 
-- ✅ **Support multi-plateforme** : Twitter/X, TikTok, Instagram
+- ✅ **Support multi-plateforme** : Twitter/X, TikTok
 - ✅ **Téléchargement d'images ET vidéos** pour Twitter/X
 - ✅ **Meilleure qualité disponible** pour les vidéos
 - ✅ **Interface moderne** avec Material Design 3
@@ -12,14 +12,14 @@ Application Android pour télécharger des vidéos et images depuis **Twitter/X*
 - ✅ **Détection automatique** de la plateforme depuis l'URL
 - ✅ **Sauvegarde dans la galerie** Android
 - ✅ **Partage d'URL** depuis d'autres applications
+- ✅ **Aucun backend requis** - APIs publiques directes
 
 ## 🎬 Plateformes supportées
 
-| Plateforme | Vidéos | Images | GIFs | Extracteur |
+| Plateforme | Vidéos | Images | GIFs | API utilisée |
 |-----------|--------|--------|------|------------|
-| Twitter/X | ✅ | ✅ | ✅ | fxtwitter API |
-| TikTok | ✅ | ❌ | ❌ | yt-dlp |
-| Instagram | ✅ | ✅ | ❌ | yt-dlp |
+| Twitter/X | ✅ | ✅ | ✅ | FxTwitter API |
+| TikTok | ✅ | ❌ | ❌ | TikWM API |
 
 ## 🏗️ Architecture de l'application
 
@@ -33,7 +33,8 @@ app/src/main/java/com/dl/xvidpicdl/
 │
 ├── 📊 data/                              # Couche DATA
 │   ├── api/                              # APIs externes
-│   │   ├── CobaltApi.kt                 # Interface Twitter API
+│   │   ├── FxTwitterApi.kt              # Interface Twitter API
+│   │   ├── TikWmApi.kt                  # Interface TikTok API
 │   │   └── NetworkModule.kt             # Configuration Retrofit + OkHttp
 │   └── repository/
 │       └── MediaRepository.kt           # Repository pattern - logique d'extraction
@@ -49,9 +50,6 @@ app/src/main/java/com/dl/xvidpicdl/
 │
 └── 🛠️ util/                              # Utilitaires
     ├── DownloadManager.kt               # Gestion des téléchargements
-    ├── FxTwitterExtractor.kt            # Extraction Twitter via fxtwitter API
-    ├── YtDlpExtractor.kt                # Extraction TikTok/Instagram via yt-dlp
-    ├── YoutubeDLInitializer.kt          # Initialisation de yt-dlp
     └── PlatformDetector.kt              # Détection de plateforme
 ```
 
@@ -75,26 +73,39 @@ Classe Application singleton pour l'initialisation globale de l'app.
 #### **data/api/NetworkModule.kt**
 Configuration réseau centralisée :
 - **Fournit** :
+  - `fxTwitterApi` : API client pour Twitter/X
+  - `tikWmApi` : API client pour TikTok
   - `downloadClient` : OkHttpClient pour télécharger les fichiers
-  - Configuration Retrofit pour les APIs
 - **Configuration** :
-  - Timeouts : 30s connect, 300s read, 60s write
+  - Timeouts : 30s connect, 60s read, 30s write
   - Logging des requêtes HTTP
-  - Base URL fxtwitter API
+  - Support JSON avec kotlinx.serialization
+
+#### **data/api/FxTwitterApi.kt**
+Interface Retrofit pour l'API FxTwitter :
+- Support des URLs avec et sans username
+- Extraction de tweets avec médias (vidéos, images, GIFs)
+- Pas d'authentification requise
+
+#### **data/api/TikWmApi.kt**
+Interface Retrofit pour l'API TikWM :
+- Extraction de vidéos TikTok
+- Téléchargement sans watermark
+- Pas d'authentification requise
 
 #### **data/repository/MediaRepository.kt**
 Repository pattern - Point central pour l'extraction des médias :
-- Détecte la plateforme via `PlatformDetector`
-- Route vers le bon extracteur (FxTwitter ou yt-dlp)
+- Détecte la plateforme depuis l'URL
+- Route vers la bonne API (FxTwitter ou TikWM)
 - Transforme les données brutes en modèles UI (`MediaItem`)
 - Génère des noms de fichiers uniques avec timestamp
 
 **Logique de sélection** :
 ```
-URL → PlatformDetector.detectPlatform()
+URL → detectPlatform()
      ↓
-     Twitter/X? → FxTwitterExtractor
-     TikTok/Instagram? → YtDlpExtractor
+     Twitter/X? → extractFromTwitter() → FxTwitterApi
+     TikTok? → extractFromTikTok() → TikWmApi
      ↓
      Result<List<MediaItem>>
 ```
@@ -106,7 +117,7 @@ URL → PlatformDetector.detectPlatform()
 #### **domain/model/MediaInfo.kt**
 Contient tous les modèles de données :
 
-**1. FxTwitterResponse** - Réponse de l'API fxtwitter
+**1. FxTwitterResponse** - Réponse de l'API FxTwitter
 ```kotlin
 data class FxTwitterResponse(
     val code: Int?,
@@ -115,7 +126,16 @@ data class FxTwitterResponse(
 )
 ```
 
-**2. MediaItem** - Modèle principal pour l'UI
+**2. TikWmResponse** - Réponse de l'API TikWM
+```kotlin
+data class TikWmResponse(
+    val code: Int?,
+    val msg: String?,
+    val data: TikWmData?
+)
+```
+
+**3. MediaItem** - Modèle principal pour l'UI
 ```kotlin
 data class MediaItem(
     val id: String,
@@ -130,7 +150,7 @@ data class MediaItem(
 )
 ```
 
-**3. Enums**
+**4. Enums**
 - `MediaType` : VIDEO, IMAGE, GIF
 - `DownloadStatus` : PENDING, DOWNLOADING, COMPLETED, FAILED
 
@@ -160,26 +180,13 @@ downloadAllMedia() → Téléchargement parallèle
 Update UI State → MainScreen observe les changements
 ```
 
-**État UI** :
-```kotlin
-data class MainUiState(
-    val url: String,
-    val isLoading: Boolean,
-    val error: String?,
-    val mediaItems: List<MediaItem>,
-    val downloadedCount: Int,
-    val showSuccess: Boolean,
-    val detectedPlatform: Platform
-)
-```
-
 #### **ui/MainScreen.kt**
 Interface utilisateur en Jetpack Compose :
 
 **Composables principaux** :
 
 1. **MainScreen**
-   - Champ de saisie URL avec icônes de plateforme (𝕏, 🎵, 📷)
+   - Champ de saisie URL avec icônes de plateforme (𝕏, 🎵)
    - Bouton télécharger avec indicateur de chargement
    - Liste déroulante des médias (LazyColumn)
    - Snackbar pour messages d'erreur/succès
@@ -196,66 +203,14 @@ Interface utilisateur en Jetpack Compose :
 
 #### **util/PlatformDetector.kt**
 Détection de plateforme depuis l'URL :
-- **Détecte** : Twitter/X, TikTok, Instagram
+- **Détecte** : Twitter/X, TikTok
 - **Valide** : Format des URLs
 - **Fournit** : Exemples d'URLs pour chaque plateforme
 
 ```kotlin
 Platform.TWITTER  // twitter.com, x.com
 Platform.TIKTOK   // tiktok.com, vm.tiktok.com
-Platform.INSTAGRAM // instagram.com
 ```
-
-#### **util/FxTwitterExtractor.kt**
-Extraction pour Twitter/X via l'API fxtwitter :
-
-**Avantages** :
-- ✅ Support images ET vidéos
-- ✅ Pas besoin d'authentification Twitter
-- ✅ Meilleure qualité vidéo disponible
-- ✅ Support des posts multi-images
-
-**Fonctionnement** :
-```
-URL Twitter → Extrait tweet ID
-    ↓
-GET https://api.fxtwitter.com/status/{tweetId}
-    ↓
-Parse JSON → FxTwitterResponse
-    ↓
-Priorité 1: media.videos[] (meilleure qualité vidéo)
-Priorité 2: media.photos[] (haute résolution)
-Fallback: media.all[]
-    ↓
-YtDlpResult (SingleMedia ou MultipleMedia)
-```
-
-#### **util/YtDlpExtractor.kt**
-Extraction pour TikTok/Instagram via yt-dlp :
-
-**Fonctionnement** :
-```
-URL TikTok/Instagram
-    ↓
-YoutubeDLRequest(url) avec options:
-    - --dump-json (métadonnées seulement)
-    - Pas de téléchargement immédiat
-    ↓
-Parse JSON → Détecte type (VIDEO/IMAGE/GIF)
-    ↓
-YtDlpResult avec URL de téléchargement
-```
-
-**Support** :
-- Détection par extension (mp4, webm, jpg, gif)
-- Détection par codec (vcodec, acodec)
-- Posts multi-médias (entries[])
-
-#### **util/YoutubeDLInitializer.kt**
-Initialisation lazy de yt-dlp :
-- Initialise yt-dlp **une seule fois** (pattern singleton)
-- Évite les initialisations multiples coûteuses
-- Gère les erreurs d'initialisation
 
 #### **util/DownloadManager.kt**
 Gestion des téléchargements et sauvegarde :
@@ -292,7 +247,7 @@ emit(COMPLETED) avec fileUri
 1. 👤 USER entre une URL
        ↓
 2. MainViewModel.updateUrl()
-   → PlatformDetector.detectPlatform()
+   → detectPlatform()
    → Affiche l'icône de plateforme
        ↓
 3. 👤 USER clique "Télécharger"
@@ -301,13 +256,13 @@ emit(COMPLETED) avec fileUri
    → Validation de l'URL
        ↓
 5. MediaRepository.extractMediaInfo()
-   ├─ 🐦 Twitter/X → FxTwitterExtractor
+   ├─ 🐦 Twitter/X → extractFromTwitter()
    │    ↓
-   │  API fxtwitter → JSON → List<MediaItem>
+   │  FxTwitterApi → JSON → List<MediaItem>
    │
-   └─ 🎵📷 TikTok/Instagram → YtDlpExtractor
+   └─ 🎵 TikTok → extractFromTikTok()
         ↓
-      yt-dlp → JSON → List<MediaItem>
+      TikWmApi → JSON → List<MediaItem>
        ↓
 6. MainViewModel.downloadAllMedia()
    → Lance téléchargements en parallèle
@@ -340,8 +295,8 @@ emit(COMPLETED) avec fileUri
    - Point central pour l'accès aux données
 
 3. **Strategy Pattern**
-   - Sélection dynamique de l'extracteur selon la plateforme
-   - `FxTwitterExtractor` vs `YtDlpExtractor`
+   - Sélection dynamique de l'API selon la plateforme
+   - `FxTwitterApi` vs `TikWmApi`
 
 4. **Observer Pattern**
    - StateFlow pour UI réactive
@@ -349,7 +304,6 @@ emit(COMPLETED) avec fileUri
 
 5. **Singleton Pattern**
    - `NetworkModule` : Configuration réseau unique
-   - `YoutubeDLInitializer` : Initialisation unique de yt-dlp
 
 6. **Dependency Injection manuelle**
    - Context Android passé aux classes utilitaires
@@ -367,8 +321,8 @@ emit(COMPLETED) avec fileUri
 - **Serialization** : kotlinx.serialization
 
 ### Extraction de médias
-- **Twitter/X** : [fxtwitter API](https://github.com/FixTweet/FxTwitter)
-- **TikTok/Instagram** : [yt-dlp](https://github.com/yt-dlp/yt-dlp) via [youtubedl-android](https://github.com/yausername/youtubedl-android)
+- **Twitter/X** : [FxTwitter API](https://github.com/FixTweet/FxTwitter)
+- **TikTok** : [TikWM API](https://www.tikwm.com/api/)
 
 ### Build
 - **Build System** : Gradle (Kotlin DSL)
@@ -393,9 +347,6 @@ com.squareup.okhttp3
 
 // Serialization
 org.jetbrains.kotlinx:kotlinx-serialization-json
-
-// Media Extraction
-youtubedl-android:0.18.1 (compilée localement)
 ```
 
 ---
@@ -419,7 +370,7 @@ nix-shell
 ./gradlew assembleDebug
 
 # Installer sur un appareil
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb install app/build/outputs/apk/debug/XvidpicDL-v1.0.apk
 ```
 
 ### Build standard
@@ -429,7 +380,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleDebug
 
 # Installer
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/XvidpicDL-v1.0.apk
 ```
 
 ---
@@ -457,19 +408,10 @@ Format des noms de fichiers : `{titre}_{timestamp}.{extension}`
 
 ## 🐛 Dépannage
 
-### Erreur "No video could be found in this tweet"
-- **Cause** : Tweet contient uniquement des images
-- **Solution** : Désormais résolu - utilise fxtwitter API qui supporte images ET vidéos
-
 ### Erreur AAPT2 sur NixOS
 - **Cause** : Incompatibilité binaire AAPT2
 - **Solution** : Script `patch-aapt2.sh` inclus pour patcher AAPT2
 - Voir `gradle.properties` pour configuration
-
-### Fichiers .aar manquants
-- **Cause** : Bibliothèques youtubedl-android compilées localement
-- **Emplacement** : `libs/youtubedl-android-0.18.1.aar` et `youtubedl-common-0.18.1.aar`
-- **Note** : Ces fichiers sont volumineux (~56 MB) et inclus dans le repo
 
 ---
 
@@ -493,9 +435,8 @@ Ce projet est open source. Voir le fichier LICENSE pour plus de détails.
 
 ## 🙏 Remerciements
 
-- [fxtwitter](https://github.com/FixTweet/FxTwitter) - API Twitter sans authentification
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) - Extracteur vidéo universel
-- [youtubedl-android](https://github.com/yausername/youtubedl-android) - Wrapper Android pour yt-dlp
+- [FxTwitter](https://github.com/FixTweet/FxTwitter) - API Twitter sans authentification
+- [TikWM](https://www.tikwm.com/api/) - API TikTok gratuite et publique
 - [Jetpack Compose](https://developer.android.com/jetpack/compose) - Modern Android UI toolkit
 
 ---

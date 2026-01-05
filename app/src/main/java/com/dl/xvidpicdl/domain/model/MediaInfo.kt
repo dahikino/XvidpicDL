@@ -3,28 +3,6 @@ package com.dl.xvidpicdl.domain.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// Backend API models
-@Serializable
-data class BackendRequest(
-    val url: String
-)
-
-@Serializable
-data class BackendResponse(
-    val status: String,
-    val platform: String,
-    val media: List<BackendMediaItem>
-)
-
-@Serializable
-data class BackendMediaItem(
-    val url: String,
-    val type: String,
-    val thumbnail: String? = null,
-    val title: String? = null,
-    val quality: String? = null
-)
-
 // fxtwitter API response models
 @Serializable
 data class FxTwitterResponse(
@@ -38,7 +16,8 @@ data class FxTweet(
     val url: String? = null,
     val text: String? = null,
     val author: FxAuthor? = null,
-    val media: FxMedia? = null
+    val media: FxMedia? = null,
+    val quote: FxTweet? = null  // Quoted tweet
 )
 
 @Serializable
@@ -70,6 +49,26 @@ data class FxVideo(
     val url: String? = null,
     val thumbnail_url: String? = null,
     val duration: Double? = null  // Duration peut être décimal (ex: 142.315)
+)
+
+// TikWM API response models
+@Serializable
+data class TikWmResponse(
+    val code: Int? = null,
+    val msg: String? = null,
+    val data: TikWmData? = null
+)
+
+@Serializable
+data class TikWmData(
+    val id: String? = null,
+    val title: String? = null,
+    val cover: String? = null,
+    val duration: Int? = null,
+    val play: String? = null,  // Video URL without watermark
+    val wmplay: String? = null,  // Video URL with watermark
+    val size: Long? = null,
+    val wm_size: Long? = null
 )
 
 data class MediaItem(

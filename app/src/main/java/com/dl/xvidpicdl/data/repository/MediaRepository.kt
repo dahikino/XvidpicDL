@@ -2,7 +2,6 @@ package com.dl.xvidpicdl.data.repository
 
 import android.content.Context
 import com.dl.xvidpicdl.data.api.NetworkModule
-import com.dl.xvidpicdl.domain.model.BackendRequest
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.domain.model.MediaType
 import kotlinx.coroutines.Dispatchers
@@ -10,48 +9,150 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Repository utilisant le backend XvidpicDL
- * Supporte: Twitter/X, Instagram, TikTok
+ * Repository pour extraire les médias de Twitter et TikTok
+ * Utilise FxTwitter et TikWM APIs directement
  */
 class MediaRepository(private val context: Context) {
 
-    private val backendApi = NetworkModule.backendApi
+    private val fxTwitterApi = NetworkModule.fxTwitterApi
+    private val tikWmApi = NetworkModule.tikWmApi
 
     suspend fun extractMediaInfo(url: String): Result<List<MediaItem>> = withContext(Dispatchers.IO) {
         try {
-            android.util.Log.d("MediaRepository", "🔗 Extraction via backend: $url")
+            android.util.Log.d("MediaRepository", "🔗 Extraction de: $url")
 
-            val request = BackendRequest(url = url)
-            val response = backendApi.extractMedia(request)
+            val platform = detectPlatform(url)
+            android.util.Log.d("MediaRepository", "📱 Plateforme détectée: $platform")
 
-            android.util.Log.d("MediaRepository", "✅ Réponse: ${response.media.size} médias trouvés")
-
-            if (response.status != "success") {
-                return@withContext Result.failure(Exception("Erreur serveur"))
+            val mediaItems = when (platform) {
+                "twitter" -> extractFromTwitter(url)
+                "tiktok" -> extractFromTikTok(url)
+                else -> {
+                    android.util.Log.e("MediaRepository", "❌ Plateforme non supportée: $platform")
+                    return@withContext Result.failure(Exception("Plateforme non supportée"))
+                }
             }
 
-            val mediaItems = response.media.map { backendMedia ->
-                MediaItem(
-                    id = UUID.randomUUID().toString(),
-                    url = url,
-                    downloadUrl = backendMedia.url,
-                    thumbnailUrl = backendMedia.thumbnail,
-                    type = when (backendMedia.type) {
-                        "video" -> MediaType.VIDEO
-                        "gif" -> MediaType.GIF
-                        else -> MediaType.IMAGE
-                    },
-                    filename = generateFilename(backendMedia.title, backendMedia.type),
-                    resolution = backendMedia.quality ?: "Unknown",
-                    qualityLabel = backendMedia.quality ?: ""
-                )
+            if (mediaItems.isEmpty()) {
+                android.util.Log.w("MediaRepository", "⚠️ Aucun média trouvé")
+                return@withContext Result.failure(Exception("Aucun média trouvé"))
             }
 
+            android.util.Log.d("MediaRepository", "✅ ${mediaItems.size} média(s) trouvé(s)")
             Result.success(mediaItems)
 
         } catch (e: Exception) {
             android.util.Log.e("MediaRepository", "❌ Erreur: ${e.message}", e)
             Result.failure(Exception("Erreur d'extraction: ${e.message}"))
+        }
+    }
+
+    private suspend fun extractFromTwitter(url: String): List<MediaItem> {
+        // Extraire username et tweetId de l'URL
+        // Format: https://twitter.com/username/status/tweetId ou https://x.com/i/status/tweetId
+        val regex = Regex("""(?:twitter\.com|x\.com)/(?:([^/]+)/)?(?:i/)?status/(\d+)""")
+        val match = regex.find(url) ?: throw Exception("URL Twitter invalide")
+
+        val groups = match.groupValues
+        // Ignorer "i" qui n'est pas un vrai username
+        val username = if (groups.size > 2 && groups[1].isNotEmpty() && groups[1] != "i") groups[1] else null
+        val tweetId = groups[2]
+
+        android.util.Log.d("MediaRepository", "🐦 Twitter - username: $username, tweetId: $tweetId")
+
+        val response = if (username != null) {
+            fxTwitterApi.getTweetWithUsername(username, tweetId)
+        } else {
+            fxTwitterApi.getTweet(tweetId)
+        }
+
+        if (response.code != 200 || response.tweet == null) {
+            throw Exception("Erreur FxTwitter: ${response.message}")
+        }
+
+        val tweet = response.tweet
+        val mediaItems = mutableListOf<MediaItem>()
+
+        // Extraire les médias du tweet principal
+        tweet.media?.all?.forEach { media ->
+            val mediaUrl = media.url ?: return@forEach
+            val mediaType = when (media.type?.lowercase()) {
+                "video" -> MediaType.VIDEO
+                "gif" -> MediaType.GIF
+                else -> MediaType.IMAGE
+            }
+
+            mediaItems.add(
+                MediaItem(
+                    id = UUID.randomUUID().toString(),
+                    url = url,
+                    downloadUrl = mediaUrl,
+                    thumbnailUrl = if (mediaType == MediaType.VIDEO) media.url else null,
+                    type = mediaType,
+                    filename = generateFilename(tweet.text, mediaType.name.lowercase()),
+                    resolution = "Unknown",
+                    qualityLabel = ""
+                )
+            )
+        }
+
+        // Extraire les médias du tweet cité (quote)
+        tweet.quote?.media?.all?.forEach { media ->
+            val mediaUrl = media.url ?: return@forEach
+            val mediaType = when (media.type?.lowercase()) {
+                "video" -> MediaType.VIDEO
+                "gif" -> MediaType.GIF
+                else -> MediaType.IMAGE
+            }
+
+            mediaItems.add(
+                MediaItem(
+                    id = UUID.randomUUID().toString(),
+                    url = url,
+                    downloadUrl = mediaUrl,
+                    thumbnailUrl = if (mediaType == MediaType.VIDEO) media.url else null,
+                    type = mediaType,
+                    filename = generateFilename(tweet.quote.text, mediaType.name.lowercase()),
+                    resolution = "Unknown",
+                    qualityLabel = ""
+                )
+            )
+        }
+
+        return mediaItems
+    }
+
+    private suspend fun extractFromTikTok(url: String): List<MediaItem> {
+        android.util.Log.d("MediaRepository", "🎵 TikTok - extraction")
+
+        val response = tikWmApi.getVideo(url)
+
+        if (response.code != 0 || response.data == null) {
+            throw Exception("Erreur TikWM: ${response.msg}")
+        }
+
+        val data = response.data
+        val videoUrl = data.play ?: data.wmplay ?: throw Exception("Aucune URL vidéo trouvée")
+
+        return listOf(
+            MediaItem(
+                id = UUID.randomUUID().toString(),
+                url = url,
+                downloadUrl = videoUrl,
+                thumbnailUrl = data.cover,
+                type = MediaType.VIDEO,
+                filename = generateFilename(data.title, "video"),
+                resolution = "Unknown",
+                qualityLabel = ""
+            )
+        )
+    }
+
+    private fun detectPlatform(url: String): String {
+        return when {
+            url.contains("twitter.com", ignoreCase = true) || url.contains("x.com", ignoreCase = true) -> "twitter"
+            url.contains("tiktok.com", ignoreCase = true) -> "tiktok"
+            else -> "unknown"
         }
     }
 
