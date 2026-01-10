@@ -54,13 +54,13 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             return intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
                 // Extract URL from shared text
-                extractTwitterUrl(text)
+                extractUrl(text)
             }
         }
         return null
     }
 
-    private fun extractTwitterUrl(text: String): String? {
+    private fun extractUrl(text: String): String? {
         // Pattern pour Twitter/X, TikTok et YouTube
         val urlPattern = Regex(
             "(https?://)?(www\\.)?(twitter\\.com|x\\.com|mobile\\.twitter\\.com|mobile\\.x\\.com|" +

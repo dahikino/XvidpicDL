@@ -160,6 +160,7 @@ class MediaRepository(private val context: Context) {
         return when (result) {
             is YouTubeResult.Success -> {
                 val media = result.media
+                val resolutionLabel = "${media.height}p"
                 listOf(
                     MediaItem(
                         id = UUID.randomUUID().toString(),
@@ -167,8 +168,8 @@ class MediaRepository(private val context: Context) {
                         downloadUrl = media.url,
                         thumbnailUrl = media.thumbnail,
                         type = MediaType.VIDEO,
-                        filename = generateFilename(media.title, "video"),
-                        resolution = "${media.height}p",
+                        filename = generateFilename(media.title, "video", resolutionLabel),
+                        resolution = resolutionLabel,
                         qualityLabel = media.qualityLabel
                     )
                 )
@@ -188,7 +189,7 @@ class MediaRepository(private val context: Context) {
         }
     }
 
-    private fun generateFilename(title: String?, type: String): String {
+    private fun generateFilename(title: String?, type: String, resolution: String? = null): String {
         val cleanTitle = title
             ?.replace(Regex("[^a-zA-Z0-9\\s-]"), "")
             ?.take(50)
@@ -203,6 +204,7 @@ class MediaRepository(private val context: Context) {
             else -> "jpg"
         }
 
-        return "${cleanTitle}_$timestamp.$ext"
+        val resolutionPart = resolution?.let { "_$it" } ?: ""
+        return "${cleanTitle}${resolutionPart}_$timestamp.$ext"
     }
 }

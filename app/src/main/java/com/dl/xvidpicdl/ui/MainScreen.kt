@@ -132,7 +132,7 @@ fun MainScreen(
             )
 
             Text(
-                text = "𝕏 Twitter • 🎵 TikTok • 📷 Instagram",
+                text = "𝕏 Twitter • 🎵 TikTok • ▶ YouTube",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
@@ -148,7 +148,7 @@ fun MainScreen(
                     val platformIcon = when (uiState.detectedPlatform) {
                         PlatformDetector.Platform.TWITTER -> "𝕏 "
                         PlatformDetector.Platform.TIKTOK -> "🎵 "
-                        PlatformDetector.Platform.INSTAGRAM -> "📷 "
+                        PlatformDetector.Platform.YOUTUBE -> "▶ "
                         else -> ""
                     }
                     Text("${platformIcon}URL du contenu")
@@ -273,7 +273,7 @@ fun MainScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Twitter • TikTok • Instagram",
+                        text = "Twitter • TikTok • YouTube",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         textAlign = TextAlign.Center

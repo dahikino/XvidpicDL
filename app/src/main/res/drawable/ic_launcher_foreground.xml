@@ -50,34 +50,16 @@
 
     <!-- ========== TROIS ICÔNES DE PLATEFORMES - 10% PLUS GROS (scale 1.1) ========== -->
 
-    <!-- INSTAGRAM (gauche) -->
+    <!-- YOUTUBE (gauche) -->
     <group android:translateX="21" android:translateY="26">
         <group android:scaleX="0.232" android:scaleY="0.232">
-            <!-- Fond carré arrondi avec gradient Instagram -->
-            <path android:pathData="M-30,-30 h60 a15,15 0 0,1 15,15 v60 a15,15 0 0,1 -15,15 h-60 a15,15 0 0,1 -15,-15 v-60 a15,15 0 0,1 15,-15 z">
-                <aapt:attr name="android:fillColor">
-                    <gradient
-                        android:startX="-30"
-                        android:startY="30"
-                        android:endX="30"
-                        android:endY="-30"
-                        android:type="linear">
-                        <item android:offset="0" android:color="#FFFFDC80"/>
-                        <item android:offset="0.25" android:color="#FFF77737"/>
-                        <item android:offset="0.5" android:color="#FFF56040"/>
-                        <item android:offset="0.75" android:color="#FFC13584"/>
-                        <item android:offset="1" android:color="#FF833AB4"/>
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <!-- Cercle central (objectif) -->
+            <!-- Fond rectangle arrondi rouge YouTube -->
+            <path android:pathData="M-38,-25 h76 a12,12 0 0,1 12,12 v26 a12,12 0 0,1 -12,12 h-76 a12,12 0 0,1 -12,-12 v-26 a12,12 0 0,1 12,-12 z"
+                android:fillColor="#FF0000"/>
+            <!-- Triangle play blanc -->
             <path
-                android:pathData="M0,0 m-13,0 a13,13 0 1,1 26,0 a13,13 0 1,1 -26,0"
-                android:strokeWidth="4"
-                android:strokeColor="#FFFFFF"
-                android:fillColor="#00000000"/>
-            <!-- Point flash -->
-            <circle cx="16" cy="-16" r="4" android:fillColor="#FFFFFF"/>
+                android:pathData="M-10,-15 L18,0 L-10,15 Z"
+                android:fillColor="#FFFFFF"/>
         </group>
     </group>
 

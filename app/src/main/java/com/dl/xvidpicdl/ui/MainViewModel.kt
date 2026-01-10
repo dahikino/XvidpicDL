@@ -64,7 +64,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!PlatformDetector.isValidUrl(url)) {
             val platform = PlatformDetector.detectPlatform(url)
             val message = if (platform == PlatformDetector.Platform.UNKNOWN) {
-                "URL invalide. Supporté: Twitter/X, TikTok, Instagram, YouTube"
+                "URL invalide. Supporté: Twitter/X, TikTok, YouTube"
             } else {
                 "Format d'URL ${platform.displayName} invalide"
             }
