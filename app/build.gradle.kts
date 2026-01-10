@@ -89,6 +89,17 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
+    // YoutubeDL for YouTube video extraction (high quality 1080p+)
+    implementation(files("../libs/youtubedl-common-0.18.1.aar"))
+    implementation(files("../libs/youtubedl-android-0.18.1.aar"))
+
+    // Dependencies required by youtubedl-android
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.15.2")
+    implementation("com.google.code.gson:gson:2.10.1")
+    implementation("commons-io:commons-io:2.11.0")
+    implementation("org.apache.commons:commons-compress:1.23.0")
+    implementation("org.tukaani:xz:1.9")
+
     // Testing
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

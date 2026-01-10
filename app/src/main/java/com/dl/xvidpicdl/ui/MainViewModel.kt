@@ -10,6 +10,7 @@ import com.dl.xvidpicdl.data.repository.MediaRepository
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.util.DownloadManager
+import com.dl.xvidpicdl.util.YouTubeDownloadManager
 import com.dl.xvidpicdl.util.PlatformDetector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val mediaRepository = MediaRepository(application)
     private val downloadManager = DownloadManager(application)
+    private val youTubeDownloadManager = YouTubeDownloadManager(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -62,7 +64,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!PlatformDetector.isValidUrl(url)) {
             val platform = PlatformDetector.detectPlatform(url)
             val message = if (platform == PlatformDetector.Platform.UNKNOWN) {
-                "URL invalide. Supporté: Twitter/X, TikTok, Instagram"
+                "URL invalide. Supporté: Twitter/X, TikTok, Instagram, YouTube"
             } else {
                 "Format d'URL ${platform.displayName} invalide"
             }
@@ -93,9 +95,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun downloadAllMedia(mediaItems: List<MediaItem>) {
+        val platform = _uiState.value.detectedPlatform
+
         mediaItems.forEach { mediaItem ->
             viewModelScope.launch {
-                downloadManager.downloadMedia(mediaItem).collect { updatedItem ->
+                // Utiliser YouTubeDownloadManager pour YouTube (téléchargement via yt-dlp)
+                val downloadFlow = if (platform == PlatformDetector.Platform.YOUTUBE) {
+                    youTubeDownloadManager.downloadMedia(mediaItem)
+                } else {
+                    downloadManager.downloadMedia(mediaItem)
+                }
+
+                downloadFlow.collect { updatedItem ->
                     _uiState.update { state ->
                         val updatedList = state.mediaItems.map {
                             if (it.id == updatedItem.id) updatedItem else it

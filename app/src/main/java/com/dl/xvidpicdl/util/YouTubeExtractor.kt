@@ -1,0 +1,118 @@
+package com.dl.xvidpicdl.util
+
+import android.content.Context
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Extracteur YouTube spécialisé pour les vidéos haute qualité (1080p minimum)
+ * Utilise yt-dlp avec des options optimisées pour YouTube
+ */
+class YouTubeExtractor(private val context: Context) {
+
+    companion object {
+        const val MIN_HEIGHT = 1080
+    }
+
+    /**
+     * Extrait les informations de la vidéo YouTube
+     * Retourne l'URL originale pour téléchargement via yt-dlp
+     */
+    suspend fun extractMediaInfo(videoUrl: String): YouTubeResult = withContext(Dispatchers.IO) {
+        try {
+            YoutubeDLInitializer.initialize(context)
+
+            android.util.Log.d("YouTubeExtractor", "Extraction YouTube: $videoUrl")
+
+            val request = YoutubeDLRequest(videoUrl).apply {
+                addOption("--dump-json")
+                addOption("--no-playlist")
+                addOption("--no-warnings")
+                addOption("--no-check-certificates")
+            }
+
+            val response = YoutubeDL.getInstance().execute(request)
+            val jsonOutput = response.out
+
+            parseYouTubeOutput(jsonOutput, videoUrl)
+        } catch (e: Exception) {
+            android.util.Log.e("YouTubeExtractor", "Erreur extraction: ${e.message}", e)
+            YouTubeResult.Error("Erreur YouTube: ${e.message ?: "Extraction échouée"}")
+        }
+    }
+
+    private fun parseYouTubeOutput(jsonOutput: String, originalUrl: String): YouTubeResult {
+        return try {
+            val json = JSONObject(jsonOutput)
+
+            val title = json.optString("title", "YouTube Video")
+            val uploader = json.optString("uploader", json.optString("channel", ""))
+            val thumbnail = json.optString("thumbnail", null)
+            val duration = json.optLong("duration", 0)
+
+            val formatsArray = json.optJSONArray("formats")
+            val bestHeight = findBestHeight(formatsArray)
+
+            val qualityLabel = when {
+                bestHeight >= 2160 -> "4K"
+                bestHeight >= 1440 -> "2K"
+                bestHeight >= 1080 -> "1080p"
+                bestHeight >= 720 -> "720p"
+                bestHeight >= 480 -> "480p"
+                else -> "${bestHeight}p"
+            }
+
+            android.util.Log.d("YouTubeExtractor", "Meilleure qualité disponible: $qualityLabel")
+
+            YouTubeResult.Success(
+                YouTubeMedia(
+                    url = originalUrl,
+                    title = title,
+                    uploader = uploader,
+                    thumbnail = thumbnail,
+                    duration = duration,
+                    height = bestHeight,
+                    qualityLabel = qualityLabel
+                )
+            )
+        } catch (e: Exception) {
+            android.util.Log.e("YouTubeExtractor", "Erreur parsing: ${e.message}", e)
+            YouTubeResult.Error("Erreur de parsing: ${e.message}")
+        }
+    }
+
+    private fun findBestHeight(formatsArray: JSONArray?): Int {
+        if (formatsArray == null) return 0
+
+        var bestHeight = 0
+        for (i in 0 until formatsArray.length()) {
+            val format = formatsArray.getJSONObject(i)
+            val vcodec = format.optString("vcodec", "none")
+            val height = format.optInt("height", 0)
+
+            if (vcodec != "none" && height > bestHeight) {
+                bestHeight = height
+            }
+        }
+        return bestHeight
+    }
+}
+
+sealed class YouTubeResult {
+    data class Success(val media: YouTubeMedia) : YouTubeResult()
+    data class Error(val message: String) : YouTubeResult()
+}
+
+data class YouTubeMedia(
+    val url: String,
+    val title: String,
+    val uploader: String,
+    val thumbnail: String?,
+    val duration: Long,
+    val height: Int,
+    val qualityLabel: String
+)

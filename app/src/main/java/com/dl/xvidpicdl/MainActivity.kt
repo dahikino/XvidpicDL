@@ -61,8 +61,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun extractTwitterUrl(text: String): String? {
+        // Pattern pour Twitter/X, TikTok et YouTube
         val urlPattern = Regex(
-            "(https?://)?(www\\.)?(twitter\\.com|x\\.com|mobile\\.twitter\\.com|mobile\\.x\\.com)/[^\\s]+"
+            "(https?://)?(www\\.)?(twitter\\.com|x\\.com|mobile\\.twitter\\.com|mobile\\.x\\.com|" +
+            "tiktok\\.com|vm\\.tiktok\\.com|vt\\.tiktok\\.com|" +
+            "youtube\\.com|youtu\\.be|m\\.youtube\\.com)/[^\\s]+"
         )
         return urlPattern.find(text)?.value?.let { url ->
             if (!url.startsWith("http")) "https://$url" else url

@@ -4,18 +4,21 @@ import android.content.Context
 import com.dl.xvidpicdl.data.api.NetworkModule
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.domain.model.MediaType
+import com.dl.xvidpicdl.util.YouTubeExtractor
+import com.dl.xvidpicdl.util.YouTubeResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Repository pour extraire les médias de Twitter et TikTok
- * Utilise FxTwitter et TikWM APIs directement
+ * Repository pour extraire les médias de Twitter, TikTok et YouTube
+ * Utilise FxTwitter et TikWM APIs directement, yt-dlp pour YouTube
  */
 class MediaRepository(private val context: Context) {
 
     private val fxTwitterApi = NetworkModule.fxTwitterApi
     private val tikWmApi = NetworkModule.tikWmApi
+    private val youTubeExtractor = YouTubeExtractor(context)
 
     suspend fun extractMediaInfo(url: String): Result<List<MediaItem>> = withContext(Dispatchers.IO) {
         try {
@@ -27,6 +30,7 @@ class MediaRepository(private val context: Context) {
             val mediaItems = when (platform) {
                 "twitter" -> extractFromTwitter(url)
                 "tiktok" -> extractFromTikTok(url)
+                "youtube" -> extractFromYouTube(url)
                 else -> {
                     android.util.Log.e("MediaRepository", "❌ Plateforme non supportée: $platform")
                     return@withContext Result.failure(Exception("Plateforme non supportée"))
@@ -148,10 +152,38 @@ class MediaRepository(private val context: Context) {
         )
     }
 
+    private suspend fun extractFromYouTube(url: String): List<MediaItem> {
+        android.util.Log.d("MediaRepository", "🎬 YouTube - extraction haute qualité")
+
+        val result = youTubeExtractor.extractMediaInfo(url)
+
+        return when (result) {
+            is YouTubeResult.Success -> {
+                val media = result.media
+                listOf(
+                    MediaItem(
+                        id = UUID.randomUUID().toString(),
+                        url = url,
+                        downloadUrl = media.url,
+                        thumbnailUrl = media.thumbnail,
+                        type = MediaType.VIDEO,
+                        filename = generateFilename(media.title, "video"),
+                        resolution = "${media.height}p",
+                        qualityLabel = media.qualityLabel
+                    )
+                )
+            }
+            is YouTubeResult.Error -> {
+                throw Exception(result.message)
+            }
+        }
+    }
+
     private fun detectPlatform(url: String): String {
         return when {
             url.contains("twitter.com", ignoreCase = true) || url.contains("x.com", ignoreCase = true) -> "twitter"
             url.contains("tiktok.com", ignoreCase = true) -> "tiktok"
+            url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true) -> "youtube"
             else -> "unknown"
         }
     }

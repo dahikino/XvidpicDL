@@ -9,6 +9,7 @@ object PlatformDetector {
         TWITTER("Twitter/X", "𝕏"),
         TIKTOK("TikTok", "🎵"),
         INSTAGRAM("Instagram", "📷"),
+        YOUTUBE("YouTube", "▶"),
         UNKNOWN("Inconnue", "❓")
     }
 
@@ -33,6 +34,11 @@ object PlatformDetector {
             cleanUrl.contains("instagram.com") ||
             cleanUrl.contains("instagr.am") -> Platform.INSTAGRAM
 
+            // YouTube
+            cleanUrl.contains("youtube.com") ||
+            cleanUrl.contains("youtu.be") ||
+            cleanUrl.contains("m.youtube.com") -> Platform.YOUTUBE
+
             else -> Platform.UNKNOWN
         }
     }
@@ -50,6 +56,7 @@ object PlatformDetector {
             Platform.TWITTER -> isValidTwitterUrl(cleanUrl)
             Platform.TIKTOK -> isValidTikTokUrl(cleanUrl)
             Platform.INSTAGRAM -> isValidInstagramUrl(cleanUrl)
+            Platform.YOUTUBE -> isValidYouTubeUrl(cleanUrl)
             Platform.UNKNOWN -> false
         }
     }
@@ -62,7 +69,8 @@ object PlatformDetector {
             Platform.TWITTER -> "Collez un lien de tweet (twitter.com ou x.com)"
             Platform.TIKTOK -> "Collez un lien TikTok (vidéo ou profil)"
             Platform.INSTAGRAM -> "Collez un lien Instagram (post, reel ou story)"
-            Platform.UNKNOWN -> "Collez un lien Twitter, TikTok ou Instagram"
+            Platform.YOUTUBE -> "Collez un lien YouTube (vidéo ou short)"
+            Platform.UNKNOWN -> "Collez un lien Twitter, TikTok, Instagram ou YouTube"
         }
     }
 
@@ -94,6 +102,18 @@ object PlatformDetector {
         return instagramPatterns.any { it.find(url) != null }
     }
 
+    private fun isValidYouTubeUrl(url: String): Boolean {
+        val youtubePatterns = listOf(
+            Regex("""youtube\.com/watch\?v=[a-zA-Z0-9_-]+"""),    // Standard
+            Regex("""youtube\.com/shorts/[a-zA-Z0-9_-]+"""),      // Shorts
+            Regex("""youtube\.com/v/[a-zA-Z0-9_-]+"""),           // Embed v
+            Regex("""youtube\.com/embed/[a-zA-Z0-9_-]+"""),       // Embed
+            Regex("""youtu\.be/[a-zA-Z0-9_-]+"""),                // Short link
+            Regex("""m\.youtube\.com/watch\?v=[a-zA-Z0-9_-]+""")  // Mobile
+        )
+        return youtubePatterns.any { it.find(url) != null }
+    }
+
     /**
      * Exemple d'URLs pour chaque plateforme
      */
@@ -102,6 +122,7 @@ object PlatformDetector {
             Platform.TWITTER -> "https://x.com/user/status/123..."
             Platform.TIKTOK -> "https://tiktok.com/@user/video/123..."
             Platform.INSTAGRAM -> "https://instagram.com/p/ABC..."
+            Platform.YOUTUBE -> "https://youtube.com/watch?v=..."
             Platform.UNKNOWN -> "https://..."
         }
     }
