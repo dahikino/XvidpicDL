@@ -50,6 +50,12 @@ class YouTubeDownloadManager(private val context: Context) {
                 addOption("--no-check-certificates")
                 addOption("--merge-output-format", "mp4")
                 addOption("--extractor-args", "youtube:player_client=android")
+
+                // Pass cookies if available (for age-restricted/private videos)
+                val cookiesFile = File(context.filesDir, "cookies.txt")
+                if (cookiesFile.exists()) {
+                    addOption("--cookies", cookiesFile.absolutePath)
+                }
             }
 
             val response = YoutubeDL.getInstance().execute(request) { progress, _, _ ->

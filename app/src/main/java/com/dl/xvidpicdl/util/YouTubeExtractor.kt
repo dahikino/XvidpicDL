@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /**
  * Extracteur YouTube spécialisé pour les vidéos haute qualité (1080p minimum)
@@ -33,6 +34,12 @@ class YouTubeExtractor(private val context: Context) {
                 addOption("--no-playlist")
                 addOption("--no-warnings")
                 addOption("--no-check-certificates")
+
+                // Pass cookies if available (for age-restricted/private videos)
+                val cookiesFile = File(context.filesDir, "cookies.txt")
+                if (cookiesFile.exists()) {
+                    addOption("--cookies", cookiesFile.absolutePath)
+                }
             }
 
             val response = YoutubeDL.getInstance().execute(request)
