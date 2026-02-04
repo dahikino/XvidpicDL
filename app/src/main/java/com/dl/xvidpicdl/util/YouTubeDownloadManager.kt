@@ -24,7 +24,11 @@ class YouTubeDownloadManager(private val context: Context) {
     companion object {
         // Format: meilleure vidéo >=1080p + meilleur audio, avec fallbacks
         private const val FORMAT_SELECTOR = "bestvideo[height>=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height>=1080]+bestaudio/best[height>=1080]/bestvideo+bestaudio/best"
+        private const val COOKIES_FILENAME = "cookies.txt"
     }
+
+    private val cookiesFile: File
+        get() = File(context.filesDir, COOKIES_FILENAME)
 
     fun downloadMedia(mediaItem: MediaItem): Flow<MediaItem> = flow {
         emit(mediaItem.copy(status = DownloadStatus.DOWNLOADING, progress = 0))
@@ -50,6 +54,10 @@ class YouTubeDownloadManager(private val context: Context) {
                 addOption("--no-check-certificates")
                 addOption("--merge-output-format", "mp4")
                 addOption("--extractor-args", "youtube:player_client=android")
+                if (cookiesFile.exists()) {
+                    addOption("--cookies", cookiesFile.absolutePath)
+                    android.util.Log.d("YouTubeDL", "Using cookies: ${cookiesFile.absolutePath}")
+                }
             }
 
             val response = YoutubeDL.getInstance().execute(request) { progress, _, _ ->
