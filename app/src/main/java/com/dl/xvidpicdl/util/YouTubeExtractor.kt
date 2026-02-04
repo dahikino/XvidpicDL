@@ -21,18 +21,24 @@ class YouTubeExtractor(private val context: Context) {
     /**
      * Extrait les informations de la vidéo YouTube
      * Retourne l'URL originale pour téléchargement via yt-dlp
+     * @param cookiesFilePath Optional path to cookies.txt file for authenticated requests
      */
-    suspend fun extractMediaInfo(videoUrl: String): YouTubeResult = withContext(Dispatchers.IO) {
+    suspend fun extractMediaInfo(videoUrl: String, cookiesFilePath: String? = null): YouTubeResult = withContext(Dispatchers.IO) {
         try {
             YoutubeDLInitializer.initialize(context)
 
             android.util.Log.d("YouTubeExtractor", "Extraction YouTube: $videoUrl")
+            if (cookiesFilePath != null) {
+                android.util.Log.d("YouTubeExtractor", "Utilisation cookies: $cookiesFilePath")
+            }
 
             val request = YoutubeDLRequest(videoUrl).apply {
                 addOption("--dump-json")
                 addOption("--no-playlist")
                 addOption("--no-warnings")
                 addOption("--no-check-certificates")
+                // Add cookies file if provided
+                cookiesFilePath?.let { addOption("--cookies", it) }
             }
 
             val response = YoutubeDL.getInstance().execute(request)

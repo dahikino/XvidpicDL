@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dl.xvidpicdl.data.SettingsDataStore
 import com.dl.xvidpicdl.data.repository.MediaRepository
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
@@ -15,8 +16,10 @@ import com.dl.xvidpicdl.util.PlatformDetector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 data class MainUiState(
     val url: String = "",
@@ -33,6 +36,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val mediaRepository = MediaRepository(application)
     private val downloadManager = DownloadManager(application)
     private val youTubeDownloadManager = YouTubeDownloadManager(application)
+    private val settingsDataStore = SettingsDataStore(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -75,12 +79,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, mediaItems = emptyList()) }
 
-            val result = mediaRepository.extractMediaInfo(url)
+            // Get cookies file path if set
+            val cookiesFilePath = getCookiesFilePath()
+
+            val result = mediaRepository.extractMediaInfo(url, cookiesFilePath)
 
             result.fold(
                 onSuccess = { mediaItems ->
                     _uiState.update { it.copy(mediaItems = mediaItems, isLoading = false) }
-                    downloadAllMedia(mediaItems)
+                    downloadAllMedia(mediaItems, cookiesFilePath)
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -94,14 +101,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun downloadAllMedia(mediaItems: List<MediaItem>) {
+    /**
+     * Gets the cookies file path for yt-dlp.
+     * Since SAF uses content:// URIs, we need to copy the file to a local path.
+     */
+    private suspend fun getCookiesFilePath(): String? {
+        val cookiesUri = settingsDataStore.cookiesFileUri.first() ?: return null
+
+        return try {
+            val uri = Uri.parse(cookiesUri)
+            val context = getApplication<Application>()
+
+            // Create a temp file for cookies
+            val cookiesDir = File(context.cacheDir, "cookies")
+            if (!cookiesDir.exists()) {
+                cookiesDir.mkdirs()
+            }
+            val cookiesFile = File(cookiesDir, "cookies.txt")
+
+            // Copy content from URI to local file
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                cookiesFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+
+            cookiesFile.absolutePath
+        } catch (e: Exception) {
+            android.util.Log.e("MainViewModel", "Erreur lecture cookies: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun downloadAllMedia(mediaItems: List<MediaItem>, cookiesFilePath: String? = null) {
         val platform = _uiState.value.detectedPlatform
 
         mediaItems.forEach { mediaItem ->
             viewModelScope.launch {
                 // Utiliser YouTubeDownloadManager pour YouTube (téléchargement via yt-dlp)
                 val downloadFlow = if (platform == PlatformDetector.Platform.YOUTUBE) {
-                    youTubeDownloadManager.downloadMedia(mediaItem)
+                    youTubeDownloadManager.downloadMedia(mediaItem, cookiesFilePath)
                 } else {
                     downloadManager.downloadMedia(mediaItem)
                 }

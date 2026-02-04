@@ -26,7 +26,7 @@ class YouTubeDownloadManager(private val context: Context) {
         private const val FORMAT_SELECTOR = "bestvideo[height>=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height>=1080]+bestaudio/best[height>=1080]/bestvideo+bestaudio/best"
     }
 
-    fun downloadMedia(mediaItem: MediaItem): Flow<MediaItem> = flow {
+    fun downloadMedia(mediaItem: MediaItem, cookiesFilePath: String? = null): Flow<MediaItem> = flow {
         emit(mediaItem.copy(status = DownloadStatus.DOWNLOADING, progress = 0))
 
         try {
@@ -41,6 +41,9 @@ class YouTubeDownloadManager(private val context: Context) {
             val tempFile = File(tempDir, tempFilename)
 
             android.util.Log.d("YouTubeDL", "Téléchargement: ${mediaItem.downloadUrl}")
+            if (cookiesFilePath != null) {
+                android.util.Log.d("YouTubeDL", "Utilisation cookies: $cookiesFilePath")
+            }
 
             val request = YoutubeDLRequest(mediaItem.downloadUrl).apply {
                 addOption("-f", FORMAT_SELECTOR)
@@ -50,6 +53,8 @@ class YouTubeDownloadManager(private val context: Context) {
                 addOption("--no-check-certificates")
                 addOption("--merge-output-format", "mp4")
                 addOption("--extractor-args", "youtube:player_client=android")
+                // Add cookies file if provided
+                cookiesFilePath?.let { addOption("--cookies", it) }
             }
 
             val response = YoutubeDL.getInstance().execute(request) { progress, _, _ ->

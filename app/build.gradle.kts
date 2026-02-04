@@ -89,6 +89,9 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
 
+    // DataStore
+    implementation(libs.androidx.datastore.preferences)
+
     // YoutubeDL for YouTube video extraction (high quality 1080p+)
     implementation(files("../libs/youtubedl-common-0.18.1.aar"))
     implementation(files("../libs/youtubedl-android-0.18.1.aar"))

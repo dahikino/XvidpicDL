@@ -20,7 +20,7 @@ class MediaRepository(private val context: Context) {
     private val tikWmApi = NetworkModule.tikWmApi
     private val youTubeExtractor = YouTubeExtractor(context)
 
-    suspend fun extractMediaInfo(url: String): Result<List<MediaItem>> = withContext(Dispatchers.IO) {
+    suspend fun extractMediaInfo(url: String, cookiesFilePath: String? = null): Result<List<MediaItem>> = withContext(Dispatchers.IO) {
         try {
             android.util.Log.d("MediaRepository", "🔗 Extraction de: $url")
 
@@ -30,7 +30,7 @@ class MediaRepository(private val context: Context) {
             val mediaItems = when (platform) {
                 "twitter" -> extractFromTwitter(url)
                 "tiktok" -> extractFromTikTok(url)
-                "youtube" -> extractFromYouTube(url)
+                "youtube" -> extractFromYouTube(url, cookiesFilePath)
                 else -> {
                     android.util.Log.e("MediaRepository", "❌ Plateforme non supportée: $platform")
                     return@withContext Result.failure(Exception("Plateforme non supportée"))
@@ -152,10 +152,10 @@ class MediaRepository(private val context: Context) {
         )
     }
 
-    private suspend fun extractFromYouTube(url: String): List<MediaItem> {
+    private suspend fun extractFromYouTube(url: String, cookiesFilePath: String? = null): List<MediaItem> {
         android.util.Log.d("MediaRepository", "🎬 YouTube - extraction haute qualité")
 
-        val result = youTubeExtractor.extractMediaInfo(url)
+        val result = youTubeExtractor.extractMediaInfo(url, cookiesFilePath)
 
         return when (result) {
             is YouTubeResult.Success -> {
