@@ -2,9 +2,11 @@ package com.dl.xvidpicdl.util
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.dl.xvidpicdl.data.preferences.AppPreferences
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.yausername.youtubedl_android.YoutubeDL
@@ -20,6 +22,8 @@ import java.io.File
  * Utilise yt-dlp pour télécharger et fusionner vidéo+audio en haute qualité (1080p+)
  */
 class YouTubeDownloadManager(private val context: Context) {
+
+    private val appPreferences = AppPreferences(context)
 
     companion object {
         // Format: meilleure vidéo >=1080p + meilleur audio, avec fallbacks
@@ -42,6 +46,9 @@ class YouTubeDownloadManager(private val context: Context) {
 
             android.util.Log.d("YouTubeDL", "Téléchargement: ${mediaItem.downloadUrl}")
 
+            // Prepare cookies file if configured
+            val cookiesFile = prepareCookiesFile()
+
             val request = YoutubeDLRequest(mediaItem.downloadUrl).apply {
                 addOption("-f", FORMAT_SELECTOR)
                 addOption("-o", tempFile.absolutePath)
@@ -50,6 +57,12 @@ class YouTubeDownloadManager(private val context: Context) {
                 addOption("--no-check-certificates")
                 addOption("--merge-output-format", "mp4")
                 addOption("--extractor-args", "youtube:player_client=android")
+
+                // Add cookies if available
+                cookiesFile?.let { file ->
+                    android.util.Log.d("YouTubeDL", "Using cookies file: ${file.absolutePath}")
+                    addOption("--cookies", file.absolutePath)
+                }
             }
 
             val response = YoutubeDL.getInstance().execute(request) { progress, _, _ ->
@@ -127,6 +140,39 @@ class YouTubeDownloadManager(private val context: Context) {
             }
         } catch (e: Exception) {
             android.util.Log.e("YouTubeDL", "Erreur sauvegarde: ${e.message}", e)
+            null
+        }
+    }
+
+    /**
+     * Copies cookies from content Uri to a temp file for yt-dlp
+     */
+    private fun prepareCookiesFile(): File? {
+        val cookiesUriString = appPreferences.getCookiesPath() ?: return null
+
+        return try {
+            val cookiesUri = Uri.parse(cookiesUriString)
+            val cookiesDir = File(context.cacheDir, "cookies")
+            if (!cookiesDir.exists()) {
+                cookiesDir.mkdirs()
+            }
+
+            val tempCookiesFile = File(cookiesDir, "cookies.txt")
+
+            context.contentResolver.openInputStream(cookiesUri)?.use { inputStream ->
+                tempCookiesFile.outputStream().use { outputStream ->
+                    inputStream.copyTo(outputStream)
+                }
+            }
+
+            if (tempCookiesFile.exists() && tempCookiesFile.length() > 0) {
+                tempCookiesFile
+            } else {
+                android.util.Log.w("YouTubeDL", "Cookies file is empty or not found")
+                null
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("YouTubeDL", "Failed to prepare cookies file: ${e.message}", e)
             null
         }
     }
