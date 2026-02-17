@@ -4,9 +4,32 @@
       "Bash(nix-shell:*)",
       "Bash(curl:*)",
       "Bash(python3 -m json.tool)",
-      "Bash(ssh root@82.208.21.141 \"mkdir -p /opt/xvidpicdl && ls -la /opt/\")"
+      "Bash(ssh root@82.208.21.141 \"mkdir -p /opt/xvidpicdl && ls -la /opt/\")",
+      "Bash(gt convoy create:*)",
+      "Bash(bd config show:*)",
+      "Bash(bd config list:*)",
+      "Bash(bd config set:*)",
+      "Bash(bd init:*)",
+      "Bash(gt convoy:*)",
+      "Bash(gt town:*)",
+      "Bash(gt install:*)",
+      "Bash(gt rig add:*)",
+      "Bash(bd create:*)",
+      "Bash(bd migrate:*)",
+      "Bash(gt rig status:*)",
+      "Bash(bd list:*)",
+      "Bash(gt rig config show:*)",
+      "Bash(gt rig boot:*)",
+      "Bash(gt:*)",
+      "Bash(bd show:*)",
+      "Bash(tmux list-sessions:*)",
+      "Bash(tmux capture-pane:*)"
     ],
     "deny": [],
     "ask": []
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node ~/.claude/statusline-command2.cjs"
   }
 }

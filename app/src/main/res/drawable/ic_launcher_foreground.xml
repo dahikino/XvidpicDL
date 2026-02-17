@@ -6,9 +6,11 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- ========== FLÈCHE TRIANGLE - 10% PLUS PETIT (scale 0.9) ========== -->
-    <group android:translateX="54" android:translateY="61">
-        <group android:scaleX="0.19" android:scaleY="0.19">
+    <!-- Safe zone: 54 ± 33 = de 21 à 87 -->
+
+    <!-- ========== FLÈCHE TRIANGLE ========== -->
+    <group android:translateX="54" android:translateY="62">
+        <group android:scaleX="0.13" android:scaleY="0.13">
             <!-- Triangle pointant vers le bas avec effet glass -->
             <path
                 android:pathData="M-70,-50 L70,-50 L0,60 Z"
@@ -48,11 +50,11 @@
         </group>
     </group>
 
-    <!-- ========== TROIS ICÔNES DE PLATEFORMES - 10% PLUS GROS (scale 1.1) ========== -->
+    <!-- ========== TROIS ICÔNES DE PLATEFORMES (dans safe zone) ========== -->
 
     <!-- YOUTUBE (gauche) -->
-    <group android:translateX="21" android:translateY="26">
-        <group android:scaleX="0.232" android:scaleY="0.232">
+    <group android:translateX="30" android:translateY="38">
+        <group android:scaleX="0.16" android:scaleY="0.16">
             <!-- Fond rectangle arrondi rouge YouTube -->
             <path android:pathData="M-38,-25 h76 a12,12 0 0,1 12,12 v26 a12,12 0 0,1 -12,12 h-76 a12,12 0 0,1 -12,-12 v-26 a12,12 0 0,1 12,-12 z"
                 android:fillColor="#FF0000"/>
@@ -64,8 +66,8 @@
     </group>
 
     <!-- TIKTOK (centre) -->
-    <group android:translateX="54" android:translateY="23">
-        <group android:scaleX="0.232" android:scaleY="0.232">
+    <group android:translateX="54" android:translateY="36">
+        <group android:scaleX="0.16" android:scaleY="0.16">
             <!-- Note de musique - Couche cyan (décalée gauche) -->
             <group android:translateX="-3" android:translateY="0">
                 <path
@@ -116,30 +118,25 @@
     </group>
 
     <!-- X / TWITTER (droite) -->
-    <group android:translateX="87" android:translateY="26">
-        <group android:scaleX="0.232" android:scaleY="0.232">
-            <!-- Fond cercle noir -->
-            <circle cx="0" cy="0" r="30" android:fillColor="#000000"/>
-            <!-- X stylisé -->
+    <group android:translateX="78" android:translateY="38">
+        <group android:scaleX="0.16" android:scaleY="0.16">
+            <!-- Fond cercle noir (arc complet) -->
             <path
-                android:pathData="M-12,-12 L12,12 M12,-12 L-12,12"
-                android:strokeWidth="5"
+                android:pathData="M0,-30 A30,30 0 1,1 0,30 A30,30 0 1,1 0,-30 Z"
+                android:fillColor="#000000"/>
+            <!-- X stylisé - première ligne -->
+            <path
+                android:pathData="M-12,-12 L12,12"
+                android:strokeWidth="6"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineCap="round"/>
+            <!-- X stylisé - deuxième ligne -->
+            <path
+                android:pathData="M12,-12 L-12,12"
+                android:strokeWidth="6"
                 android:strokeColor="#FFFFFF"
                 android:strokeLineCap="round"/>
         </group>
     </group>
-
-    <!-- Lignes décoratives en bas -->
-    <path
-        android:pathData="M21,97 L38,97"
-        android:strokeWidth="0.8"
-        android:strokeColor="#4DFFFFFF"
-        android:strokeLineCap="round"/>
-    <circle cx="54" cy="97" r="1.3" android:fillColor="#66FFFFFF"/>
-    <path
-        android:pathData="M70,97 L87,97"
-        android:strokeWidth="0.8"
-        android:strokeColor="#4DFFFFFF"
-        android:strokeLineCap="round"/>
 
 </vector>

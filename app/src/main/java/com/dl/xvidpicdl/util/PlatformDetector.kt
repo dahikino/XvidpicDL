@@ -89,6 +89,7 @@ object PlatformDetector {
         val youtubePatterns = listOf(
             Regex("""youtube\.com/watch\?v=[a-zA-Z0-9_-]+"""),    // Standard
             Regex("""youtube\.com/shorts/[a-zA-Z0-9_-]+"""),      // Shorts
+            Regex("""youtube\.com/live/[a-zA-Z0-9_-]+"""),        // Live
             Regex("""youtube\.com/v/[a-zA-Z0-9_-]+"""),           // Embed v
             Regex("""youtube\.com/embed/[a-zA-Z0-9_-]+"""),       // Embed
             Regex("""youtu\.be/[a-zA-Z0-9_-]+"""),                // Short link

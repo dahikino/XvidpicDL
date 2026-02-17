@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -66,16 +65,19 @@ import com.dl.xvidpicdl.util.PlatformDetector
 fun MainScreen(
     viewModel: MainViewModel = viewModel(),
     sharedUrl: String? = null,
-    onNavigateToSettings: () -> Unit = {}
+    autoDownload: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboardManager = LocalClipboardManager.current
 
-    // Handle shared URL from other apps
-    LaunchedEffect(sharedUrl) {
+    // Handle shared URL from other apps - auto download if requested
+    LaunchedEffect(sharedUrl, autoDownload) {
         sharedUrl?.let {
             viewModel.updateUrl(it)
+            if (autoDownload) {
+                viewModel.extractAndDownload()
+            }
         }
     }
 
@@ -117,26 +119,12 @@ fun MainScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header with settings button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Spacer(modifier = Modifier.width(48.dp)) // Balance for the settings icon
-                Text(
-                    text = "Media Downloader",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                IconButton(onClick = onNavigateToSettings) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Paramètres",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            // Header
+            Text(
+                text = "Media Downloader",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
