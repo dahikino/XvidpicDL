@@ -95,7 +95,10 @@ class MediaRepository(private val context: Context) {
                     type = mediaType,
                     filename = generateFilename(tweet.text, mediaType.name.lowercase()),
                     resolution = "Unknown",
-                    qualityLabel = ""
+                    qualityLabel = "",
+                    tweetText = tweet.text,
+                    tweetAuthor = tweet.author?.name,
+                    tweetAuthorHandle = tweet.author?.screen_name
                 )
             )
         }
@@ -118,7 +121,10 @@ class MediaRepository(private val context: Context) {
                     type = mediaType,
                     filename = generateFilename(tweet.quote.text, mediaType.name.lowercase()),
                     resolution = "Unknown",
-                    qualityLabel = ""
+                    qualityLabel = "",
+                    tweetText = tweet.quote.text,
+                    tweetAuthor = tweet.quote.author?.name,
+                    tweetAuthorHandle = tweet.quote.author?.screen_name
                 )
             )
         }

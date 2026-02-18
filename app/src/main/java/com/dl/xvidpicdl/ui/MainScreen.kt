@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dl.xvidpicdl.domain.model.DownloadStatus
@@ -344,6 +345,24 @@ fun MediaItemCard(
                     },
                     style = MaterialTheme.typography.titleMedium
                 )
+
+                if (mediaItem.tweetAuthorHandle != null) {
+                    Text(
+                        text = "@${mediaItem.tweetAuthorHandle}${mediaItem.tweetAuthor?.let { " - $it" } ?: ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (!mediaItem.tweetText.isNullOrBlank()) {
+                    Text(
+                        text = mediaItem.tweetText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 Text(
                     text = mediaItem.filename,

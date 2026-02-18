@@ -55,6 +55,7 @@ class DownloadManager(private val context: Context) {
             }
 
             if (savedUri != null) {
+                saveTweetText(mediaItem)
                 emit(mediaItem.copy(status = DownloadStatus.COMPLETED, progress = 100, fileUri = savedUri))
             } else {
                 emit(mediaItem.copy(status = DownloadStatus.FAILED))
@@ -163,6 +164,58 @@ class DownloadManager(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
             null
+        }
+    }
+
+    private fun saveTweetText(mediaItem: MediaItem) {
+        val tweetText = mediaItem.tweetText
+        if (tweetText.isNullOrBlank()) return
+
+        try {
+            val baseName = mediaItem.filename.substringBeforeLast('.')
+            val txtFilename = "$baseName.txt"
+
+            val content = buildString {
+                val handle = mediaItem.tweetAuthorHandle
+                val author = mediaItem.tweetAuthor
+                if (handle != null || author != null) {
+                    if (handle != null) append("@$handle")
+                    if (author != null) append(" - $author")
+                    append("\n\n")
+                }
+                append(tweetText)
+                append("\n\nSource: ${mediaItem.url}")
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val contentResolver = context.contentResolver
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, txtFilename)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/XvidpicDL")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+
+                val uri = contentResolver.insert(
+                    MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                    contentValues
+                ) ?: return
+
+                contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+
+                contentValues.clear()
+                contentValues.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(uri, contentValues, null, null)
+            } else {
+                val directory = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                    "XvidpicDL"
+                )
+                if (!directory.exists()) directory.mkdirs()
+                File(directory, txtFilename).writeText(content)
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("DownloadManager", "Failed to save tweet text: ${e.message}")
         }
     }
 }

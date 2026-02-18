@@ -82,7 +82,10 @@ data class MediaItem(
     val progress: Int = 0,
     val resolution: String = "Unknown",
     val qualityLabel: String = "",
-    val fileUri: String? = null  // URI du fichier téléchargé
+    val fileUri: String? = null,  // URI du fichier téléchargé
+    val tweetText: String? = null,
+    val tweetAuthor: String? = null,
+    val tweetAuthorHandle: String? = null
 )
 
 enum class MediaType {
