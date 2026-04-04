@@ -68,7 +68,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!PlatformDetector.isValidUrl(url)) {
             val platform = PlatformDetector.detectPlatform(url)
             val message = if (platform == PlatformDetector.Platform.UNKNOWN) {
-                "URL invalide. Supporté: Twitter/X, TikTok, YouTube"
+                "URL invalide. Supporté: Twitter/X, TikTok, YouTube, Facebook, Instagram"
             } else {
                 "Format d'URL ${platform.displayName} invalide"
             }
@@ -139,7 +139,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mediaItems.forEach { mediaItem ->
             viewModelScope.launch {
                 // Utiliser YouTubeDownloadManager pour YouTube (téléchargement via yt-dlp)
-                val downloadFlow = if (platform == PlatformDetector.Platform.YOUTUBE) {
+                // Use yt-dlp for YouTube/Facebook/Instagram videos,
+                // but direct HTTP for images (yt-dlp can't --merge-output-format images)
+                val useYtDlp = platform in listOf(
+                    PlatformDetector.Platform.YOUTUBE,
+                    PlatformDetector.Platform.FACEBOOK,
+                    PlatformDetector.Platform.INSTAGRAM
+                ) && mediaItem.type == com.dl.xvidpicdl.domain.model.MediaType.VIDEO
+
+                val downloadFlow = if (useYtDlp) {
                     youTubeDownloadManager.downloadMedia(mediaItem, cookiesFilePath)
                 } else {
                     downloadManager.downloadMedia(mediaItem)

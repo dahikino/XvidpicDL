@@ -137,7 +137,7 @@ fun MainScreen(
             )
 
             Text(
-                text = "𝕏 Twitter • 🎵 TikTok • ▶ YouTube",
+                text = "𝕏 Twitter • 🎵 TikTok • ▶ YouTube • 📘 Facebook • 📷 Instagram",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
@@ -278,7 +278,7 @@ fun MainScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Twitter • TikTok • YouTube",
+                        text = "Twitter • TikTok • YouTube • Facebook • Instagram",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         textAlign = TextAlign.Center

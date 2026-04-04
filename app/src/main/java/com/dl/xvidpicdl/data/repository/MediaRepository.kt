@@ -5,14 +5,15 @@ import com.dl.xvidpicdl.data.api.NetworkModule
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.domain.model.MediaType
 import com.dl.xvidpicdl.util.YouTubeExtractor
+import com.dl.xvidpicdl.util.YouTubeMedia
 import com.dl.xvidpicdl.util.YouTubeResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Repository pour extraire les médias de Twitter, TikTok et YouTube
- * Utilise FxTwitter et TikWM APIs directement, yt-dlp pour YouTube
+ * Repository pour extraire les médias de Twitter, TikTok, YouTube, Facebook et Instagram
+ * Utilise FxTwitter et TikWM APIs directement, yt-dlp pour YouTube/Facebook/Instagram
  */
 class MediaRepository(private val context: Context) {
 
@@ -31,6 +32,8 @@ class MediaRepository(private val context: Context) {
                 "twitter" -> extractFromTwitter(url)
                 "tiktok" -> extractFromTikTok(url)
                 "youtube" -> extractFromYouTube(url, cookiesFilePath)
+                "facebook" -> extractViaYtDlp(url, "Facebook", cookiesFilePath)
+                "instagram" -> extractViaYtDlp(url, "Instagram", cookiesFilePath)
                 else -> {
                     android.util.Log.e("MediaRepository", "❌ Plateforme non supportée: $platform")
                     return@withContext Result.failure(Exception("Plateforme non supportée"))
@@ -164,26 +167,44 @@ class MediaRepository(private val context: Context) {
         val result = youTubeExtractor.extractMediaInfo(url, cookiesFilePath)
 
         return when (result) {
-            is YouTubeResult.Success -> {
-                val media = result.media
-                val resolutionLabel = "${media.height}p"
-                listOf(
-                    MediaItem(
-                        id = UUID.randomUUID().toString(),
-                        url = url,
-                        downloadUrl = media.url,
-                        thumbnailUrl = media.thumbnail,
-                        type = MediaType.VIDEO,
-                        filename = generateFilename(media.title, "video", resolutionLabel),
-                        resolution = resolutionLabel,
-                        qualityLabel = media.qualityLabel
-                    )
-                )
-            }
+            is YouTubeResult.Success -> listOf(ytDlpMediaToItem(result.media, url))
+            is YouTubeResult.SuccessMultiple -> result.mediaList.map { ytDlpMediaToItem(it, url) }
             is YouTubeResult.Error -> {
                 throw Exception(result.message)
             }
         }
+    }
+
+    private suspend fun extractViaYtDlp(url: String, platformName: String, cookiesFilePath: String? = null): List<MediaItem> {
+        android.util.Log.d("MediaRepository", "📥 $platformName - extraction via yt-dlp")
+
+        val result = youTubeExtractor.extractMediaInfo(url, cookiesFilePath)
+
+        return when (result) {
+            is YouTubeResult.Success -> listOf(ytDlpMediaToItem(result.media, url))
+            is YouTubeResult.SuccessMultiple -> result.mediaList.map { ytDlpMediaToItem(it, url) }
+            is YouTubeResult.Error -> throw Exception(result.message)
+        }
+    }
+
+    private fun ytDlpMediaToItem(media: YouTubeMedia, url: String): MediaItem {
+        val mediaType = if (media.isImage) MediaType.IMAGE else MediaType.VIDEO
+        val resolutionLabel = when {
+            media.isImage -> "Image"
+            media.height > 0 -> "${media.height}p"
+            else -> "Unknown"
+        }
+        val ext = if (media.isImage) media.ext else "mp4"
+        return MediaItem(
+            id = UUID.randomUUID().toString(),
+            url = url,
+            downloadUrl = media.directUrl ?: media.url,
+            thumbnailUrl = media.thumbnail,
+            type = mediaType,
+            filename = generateFilename(media.title, mediaType.name.lowercase(), resolutionLabel),
+            resolution = resolutionLabel,
+            qualityLabel = media.qualityLabel
+        )
     }
 
     private fun detectPlatform(url: String): String {
@@ -191,6 +212,8 @@ class MediaRepository(private val context: Context) {
             url.contains("twitter.com", ignoreCase = true) || url.contains("x.com", ignoreCase = true) -> "twitter"
             url.contains("tiktok.com", ignoreCase = true) -> "tiktok"
             url.contains("youtube.com", ignoreCase = true) || url.contains("youtu.be", ignoreCase = true) -> "youtube"
+            url.contains("facebook.com", ignoreCase = true) || url.contains("fb.watch", ignoreCase = true) || url.contains("fb.com", ignoreCase = true) -> "facebook"
+            url.contains("instagram.com", ignoreCase = true) || url.contains("instagr.am", ignoreCase = true) -> "instagram"
             else -> "unknown"
         }
     }

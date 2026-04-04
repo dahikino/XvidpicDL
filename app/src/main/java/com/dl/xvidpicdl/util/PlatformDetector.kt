@@ -9,6 +9,8 @@ object PlatformDetector {
         TWITTER("Twitter/X", "𝕏"),
         TIKTOK("TikTok", "🎵"),
         YOUTUBE("YouTube", "▶"),
+        FACEBOOK("Facebook", "📘"),
+        INSTAGRAM("Instagram", "📷"),
         UNKNOWN("Inconnue", "❓")
     }
 
@@ -34,6 +36,16 @@ object PlatformDetector {
             cleanUrl.contains("youtu.be") ||
             cleanUrl.contains("m.youtube.com") -> Platform.YOUTUBE
 
+            // Facebook
+            cleanUrl.contains("facebook.com") ||
+            cleanUrl.contains("fb.watch") ||
+            cleanUrl.contains("fb.com") ||
+            cleanUrl.contains("m.facebook.com") -> Platform.FACEBOOK
+
+            // Instagram
+            cleanUrl.contains("instagram.com") ||
+            cleanUrl.contains("instagr.am") -> Platform.INSTAGRAM
+
             else -> Platform.UNKNOWN
         }
     }
@@ -51,6 +63,8 @@ object PlatformDetector {
             Platform.TWITTER -> isValidTwitterUrl(cleanUrl)
             Platform.TIKTOK -> isValidTikTokUrl(cleanUrl)
             Platform.YOUTUBE -> isValidYouTubeUrl(cleanUrl)
+            Platform.FACEBOOK -> isValidFacebookUrl(cleanUrl)
+            Platform.INSTAGRAM -> isValidInstagramUrl(cleanUrl)
             Platform.UNKNOWN -> false
         }
     }
@@ -63,7 +77,9 @@ object PlatformDetector {
             Platform.TWITTER -> "Collez un lien de tweet (twitter.com ou x.com)"
             Platform.TIKTOK -> "Collez un lien TikTok (vidéo ou profil)"
             Platform.YOUTUBE -> "Collez un lien YouTube (vidéo ou short)"
-            Platform.UNKNOWN -> "Collez un lien Twitter, TikTok ou YouTube"
+            Platform.FACEBOOK -> "Collez un lien Facebook (vidéo ou reel)"
+            Platform.INSTAGRAM -> "Collez un lien Instagram (post, reel ou story)"
+            Platform.UNKNOWN -> "Collez un lien Twitter, TikTok, YouTube, Facebook ou Instagram"
         }
     }
 
@@ -98,6 +114,31 @@ object PlatformDetector {
         return youtubePatterns.any { it.find(url) != null }
     }
 
+    private fun isValidFacebookUrl(url: String): Boolean {
+        val facebookPatterns = listOf(
+            Regex("""facebook\.com/.+/videos/\d+"""),             // Video page
+            Regex("""facebook\.com/watch/?\?v=\d+"""),            // Watch
+            Regex("""facebook\.com/reel/\d+"""),                  // Reel
+            Regex("""facebook\.com/.+/posts/"""),                 // Post with video
+            Regex("""fb\.watch/[a-zA-Z0-9_-]+"""),               // Short link
+            Regex("""fb\.com/.+"""),                              // Short domain
+            Regex("""m\.facebook\.com/.+""")                      // Mobile
+        )
+        return facebookPatterns.any { it.find(url) != null }
+    }
+
+    private fun isValidInstagramUrl(url: String): Boolean {
+        val instagramPatterns = listOf(
+            Regex("""instagram\.com/p/[a-zA-Z0-9_-]+"""),        // Post
+            Regex("""instagram\.com/reel/[a-zA-Z0-9_-]+"""),     // Reel
+            Regex("""instagram\.com/reels/[a-zA-Z0-9_-]+"""),    // Reels
+            Regex("""instagram\.com/stories/[^/]+/\d+"""),       // Story
+            Regex("""instagram\.com/tv/[a-zA-Z0-9_-]+"""),       // IGTV
+            Regex("""instagr\.am/p/[a-zA-Z0-9_-]+""")           // Short link
+        )
+        return instagramPatterns.any { it.find(url) != null }
+    }
+
     /**
      * Exemple d'URLs pour chaque plateforme
      */
@@ -106,6 +147,8 @@ object PlatformDetector {
             Platform.TWITTER -> "https://x.com/user/status/123..."
             Platform.TIKTOK -> "https://tiktok.com/@user/video/123..."
             Platform.YOUTUBE -> "https://youtube.com/watch?v=..."
+            Platform.FACEBOOK -> "https://facebook.com/watch/?v=123..."
+            Platform.INSTAGRAM -> "https://instagram.com/reel/ABC123..."
             Platform.UNKNOWN -> "https://..."
         }
     }

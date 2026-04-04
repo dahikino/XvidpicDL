@@ -55,40 +55,62 @@ class YouTubeExtractor(private val context: Context) {
         return try {
             val json = JSONObject(jsonOutput)
 
-            val title = json.optString("title", "YouTube Video")
-            val uploader = json.optString("uploader", json.optString("channel", ""))
-            val thumbnail = json.optString("thumbnail", null)
-            val duration = json.optLong("duration", 0)
-
-            val formatsArray = json.optJSONArray("formats")
-            val bestHeight = findBestHeight(formatsArray)
-
-            val qualityLabel = when {
-                bestHeight >= 2160 -> "4K"
-                bestHeight >= 1440 -> "2K"
-                bestHeight >= 1080 -> "1080p"
-                bestHeight >= 720 -> "720p"
-                bestHeight >= 480 -> "480p"
-                else -> "${bestHeight}p"
+            // Handle playlist-type responses (Instagram carousels, Facebook albums)
+            val type = json.optString("_type", "")
+            if (type == "playlist") {
+                val entries = json.optJSONArray("entries")
+                if (entries != null && entries.length() > 0) {
+                    val items = mutableListOf<YouTubeMedia>()
+                    for (i in 0 until entries.length()) {
+                        val entry = entries.getJSONObject(i)
+                        items.add(parseSingleEntry(entry, originalUrl))
+                    }
+                    return YouTubeResult.SuccessMultiple(items)
+                }
             }
 
-            android.util.Log.d("YouTubeExtractor", "Meilleure qualité disponible: $qualityLabel")
-
-            YouTubeResult.Success(
-                YouTubeMedia(
-                    url = originalUrl,
-                    title = title,
-                    uploader = uploader,
-                    thumbnail = thumbnail,
-                    duration = duration,
-                    height = bestHeight,
-                    qualityLabel = qualityLabel
-                )
-            )
+            YouTubeResult.Success(parseSingleEntry(json, originalUrl))
         } catch (e: Exception) {
             android.util.Log.e("YouTubeExtractor", "Erreur parsing: ${e.message}", e)
             YouTubeResult.Error("Erreur de parsing: ${e.message}")
         }
+    }
+
+    private fun parseSingleEntry(json: JSONObject, originalUrl: String): YouTubeMedia {
+        val title = json.optString("title", "Media")
+        val uploader = json.optString("uploader", json.optString("channel", ""))
+        val thumbnail = json.optString("thumbnail").takeIf { it.isNotEmpty() }
+        val duration = json.optLong("duration", 0)
+        val ext = json.optString("ext", "mp4")
+        val directUrl = json.optString("url").takeIf { it.isNotEmpty() }
+
+        val formatsArray = json.optJSONArray("formats")
+        val bestHeight = findBestHeight(formatsArray)
+
+        val qualityLabel = when {
+            ext in listOf("jpg", "jpeg", "png", "webp") -> "Image"
+            bestHeight >= 2160 -> "4K"
+            bestHeight >= 1440 -> "2K"
+            bestHeight >= 1080 -> "1080p"
+            bestHeight >= 720 -> "720p"
+            bestHeight >= 480 -> "480p"
+            bestHeight > 0 -> "${bestHeight}p"
+            else -> ""
+        }
+
+        android.util.Log.d("YouTubeExtractor", "Media: ext=$ext, quality=$qualityLabel")
+
+        return YouTubeMedia(
+            url = originalUrl,
+            title = title,
+            uploader = uploader,
+            thumbnail = thumbnail,
+            duration = duration,
+            height = bestHeight,
+            qualityLabel = qualityLabel,
+            ext = ext,
+            directUrl = directUrl
+        )
     }
 
     private fun findBestHeight(formatsArray: JSONArray?): Int {
@@ -110,6 +132,7 @@ class YouTubeExtractor(private val context: Context) {
 
 sealed class YouTubeResult {
     data class Success(val media: YouTubeMedia) : YouTubeResult()
+    data class SuccessMultiple(val mediaList: List<YouTubeMedia>) : YouTubeResult()
     data class Error(val message: String) : YouTubeResult()
 }
 
@@ -120,5 +143,9 @@ data class YouTubeMedia(
     val thumbnail: String?,
     val duration: Long,
     val height: Int,
-    val qualityLabel: String
-)
+    val qualityLabel: String,
+    val ext: String = "mp4",
+    val directUrl: String? = null
+) {
+    val isImage: Boolean get() = ext in listOf("jpg", "jpeg", "png", "webp", "gif")
+}
