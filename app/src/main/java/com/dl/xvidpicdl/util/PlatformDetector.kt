@@ -140,6 +140,24 @@ object PlatformDetector {
     }
 
     /**
+     * Extrait une URL de plateforme supportée depuis un texte qui peut contenir
+     * un titre, une description, etc. (ex: copié-collé depuis X/Twitter)
+     * Retourne le texte original si aucune URL n'est trouvée.
+     */
+    fun extractUrlFromText(text: String): String {
+        val urlPattern = Regex(
+            "(https?://)?(www\\.)?(twitter\\.com|x\\.com|mobile\\.twitter\\.com|mobile\\.x\\.com|" +
+            "tiktok\\.com|vm\\.tiktok\\.com|vt\\.tiktok\\.com|" +
+            "youtube\\.com|youtu\\.be|m\\.youtube\\.com|" +
+            "facebook\\.com|m\\.facebook\\.com|fb\\.watch|fb\\.com|" +
+            "instagram\\.com|instagr\\.am)/[^\\s]+"
+        )
+        val match = urlPattern.find(text) ?: return text.trim()
+        val url = match.value
+        return if (!url.startsWith("http")) "https://$url" else url
+    }
+
+    /**
      * Exemple d'URLs pour chaque plateforme
      */
     fun getExampleUrl(platform: Platform): String {

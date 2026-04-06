@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dl.xvidpicdl.data.CookiePlatform
 import com.dl.xvidpicdl.data.SettingsDataStore
 import com.dl.xvidpicdl.data.repository.MediaRepository
 import com.dl.xvidpicdl.domain.model.DownloadStatus
@@ -42,8 +43,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     fun updateUrl(url: String) {
-        val platform = PlatformDetector.detectPlatform(url)
-        _uiState.update { it.copy(url = url, error = null, detectedPlatform = platform) }
+        android.util.Log.d("MainViewModel", "📋 Raw input: [$url]")
+        val cleanUrl = PlatformDetector.extractUrlFromText(url)
+        android.util.Log.d("MainViewModel", "🔗 Extracted URL: [$cleanUrl]")
+        val platform = PlatformDetector.detectPlatform(cleanUrl)
+        android.util.Log.d("MainViewModel", "📱 Platform: $platform")
+        _uiState.update { it.copy(url = cleanUrl, error = null, detectedPlatform = platform) }
     }
 
     fun clearUrl() {
@@ -79,8 +84,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, mediaItems = emptyList()) }
 
-            // Get cookies file path if set
-            val cookiesFilePath = getCookiesFilePath()
+            // Get cookies file path for the detected platform
+            val platform = PlatformDetector.detectPlatform(url)
+            val cookiePlatform = when (platform) {
+                PlatformDetector.Platform.YOUTUBE -> CookiePlatform.YOUTUBE
+                PlatformDetector.Platform.TWITTER -> CookiePlatform.TWITTER
+                PlatformDetector.Platform.FACEBOOK -> CookiePlatform.FACEBOOK
+                PlatformDetector.Platform.INSTAGRAM -> CookiePlatform.INSTAGRAM
+                PlatformDetector.Platform.TIKTOK -> CookiePlatform.TIKTOK
+                else -> null
+            }
+            val cookiesFilePath = cookiePlatform?.let { getCookiesFilePath(it) }
 
             val result = mediaRepository.extractMediaInfo(url, cookiesFilePath)
 
@@ -101,34 +115,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /**
-     * Gets the cookies file path for yt-dlp.
-     * Since SAF uses content:// URIs, we need to copy the file to a local path.
-     */
-    private suspend fun getCookiesFilePath(): String? {
-        val cookiesUri = settingsDataStore.cookiesFileUri.first() ?: return null
+    private suspend fun getCookiesFilePath(platform: CookiePlatform): String? {
+        val cookiesUri = settingsDataStore.cookiesFileUri(platform).first()
+        if (cookiesUri == null) {
+            android.util.Log.d("MainViewModel", "🍪 No cookies configured for ${platform.label}")
+            return null
+        }
 
         return try {
             val uri = Uri.parse(cookiesUri)
+            android.util.Log.d("MainViewModel", "🍪 Cookies URI for ${platform.label}: $uri")
             val context = getApplication<Application>()
 
-            // Create a temp file for cookies
             val cookiesDir = File(context.cacheDir, "cookies")
             if (!cookiesDir.exists()) {
                 cookiesDir.mkdirs()
             }
-            val cookiesFile = File(cookiesDir, "cookies.txt")
+            val cookiesFile = File(cookiesDir, "cookies_${platform.name.lowercase()}.txt")
 
-            // Copy content from URI to local file
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            val inputStream = context.contentResolver.openInputStream(uri)
+            if (inputStream == null) {
+                android.util.Log.e("MainViewModel", "🍪 openInputStream returned null for $uri")
+                return null
+            }
+            inputStream.use { input ->
                 cookiesFile.outputStream().use { output ->
-                    input.copyTo(output)
+                    val bytes = input.copyTo(output)
+                    android.util.Log.d("MainViewModel", "🍪 Copied $bytes bytes to ${cookiesFile.absolutePath}")
                 }
             }
 
             cookiesFile.absolutePath
         } catch (e: Exception) {
-            android.util.Log.e("MainViewModel", "Erreur lecture cookies: ${e.message}", e)
+            android.util.Log.e("MainViewModel", "🍪 Erreur lecture cookies ${platform.label}: ${e.message}", e)
             null
         }
     }
@@ -141,10 +160,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // Utiliser YouTubeDownloadManager pour YouTube (téléchargement via yt-dlp)
                 // Use yt-dlp for YouTube/Facebook/Instagram videos,
                 // but direct HTTP for images (yt-dlp can't --merge-output-format images)
-                val useYtDlp = platform in listOf(
+                // Use yt-dlp for platforms that need merge/auth, direct HTTP otherwise
+                val useYtDlp = (platform in listOf(
                     PlatformDetector.Platform.YOUTUBE,
                     PlatformDetector.Platform.FACEBOOK,
                     PlatformDetector.Platform.INSTAGRAM
+                ) || (platform == PlatformDetector.Platform.TWITTER && cookiesFilePath != null)
+                || (platform == PlatformDetector.Platform.TIKTOK && cookiesFilePath != null)
                 ) && mediaItem.type == com.dl.xvidpicdl.domain.model.MediaType.VIDEO
 
                 val downloadFlow = if (useYtDlp) {

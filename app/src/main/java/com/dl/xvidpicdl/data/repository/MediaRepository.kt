@@ -29,8 +29,8 @@ class MediaRepository(private val context: Context) {
             android.util.Log.d("MediaRepository", "📱 Plateforme détectée: $platform")
 
             val mediaItems = when (platform) {
-                "twitter" -> extractFromTwitter(url)
-                "tiktok" -> extractFromTikTok(url)
+                "twitter" -> extractFromTwitter(url, cookiesFilePath)
+                "tiktok" -> extractFromTikTok(url, cookiesFilePath)
                 "youtube" -> extractFromYouTube(url, cookiesFilePath)
                 "facebook" -> extractViaYtDlp(url, "Facebook", cookiesFilePath)
                 "instagram" -> extractViaYtDlp(url, "Instagram", cookiesFilePath)
@@ -54,7 +54,7 @@ class MediaRepository(private val context: Context) {
         }
     }
 
-    private suspend fun extractFromTwitter(url: String): List<MediaItem> {
+    private suspend fun extractFromTwitter(url: String, cookiesFilePath: String? = null): List<MediaItem> {
         // Extraire username et tweetId de l'URL
         // Format: https://twitter.com/username/status/tweetId ou https://x.com/i/status/tweetId
         val regex = Regex("""(?:twitter\.com|x\.com)/(?:([^/]+)/)?(?:i/)?status/(\d+)""")
@@ -67,10 +67,20 @@ class MediaRepository(private val context: Context) {
 
         android.util.Log.d("MediaRepository", "🐦 Twitter - username: $username, tweetId: $tweetId")
 
-        val response = if (username != null) {
-            fxTwitterApi.getTweetWithUsername(username, tweetId)
-        } else {
-            fxTwitterApi.getTweet(tweetId)
+        val response = try {
+            if (username != null) {
+                fxTwitterApi.getTweetWithUsername(username, tweetId)
+            } else {
+                fxTwitterApi.getTweet(tweetId)
+            }
+        } catch (e: retrofit2.HttpException) {
+            val errorBody = e.response()?.errorBody()?.string() ?: ""
+            val isPrivate = errorBody.contains("PRIVATE_TWEET") || e.code() == 401
+            if (isPrivate || e.code() == 404) {
+                android.util.Log.d("MediaRepository", "🔒 FxTwitter failed (${e.code()}), trying yt-dlp fallback...")
+                return extractTwitterViaYtDlp(url, cookiesFilePath)
+            }
+            throw Exception("Erreur Twitter (${e.code()}): ${e.message()}")
         }
 
         if (response.code != 200 || response.tweet == null) {
@@ -135,30 +145,50 @@ class MediaRepository(private val context: Context) {
         return mediaItems
     }
 
-    private suspend fun extractFromTikTok(url: String): List<MediaItem> {
-        android.util.Log.d("MediaRepository", "🎵 TikTok - extraction")
-
-        val response = tikWmApi.getVideo(url)
-
-        if (response.code != 0 || response.data == null) {
-            throw Exception("Erreur TikWM: ${response.msg}")
+    private suspend fun extractTwitterViaYtDlp(url: String, cookiesFilePath: String?): List<MediaItem> {
+        if (cookiesFilePath == null) {
+            throw Exception("Tweet privé ou protégé. Configurez un fichier cookies X/Twitter dans les paramètres pour y accéder.")
         }
 
-        val data = response.data
-        val videoUrl = data.play ?: data.wmplay ?: throw Exception("Aucune URL vidéo trouvée")
+        android.util.Log.d("MediaRepository", "🔄 Twitter fallback via yt-dlp avec cookies")
+        val result = youTubeExtractor.extractMediaInfo(url, cookiesFilePath)
 
-        return listOf(
-            MediaItem(
-                id = UUID.randomUUID().toString(),
-                url = url,
-                downloadUrl = videoUrl,
-                thumbnailUrl = data.cover,
-                type = MediaType.VIDEO,
-                filename = generateFilename(data.title, "video"),
+        return when (result) {
+            is YouTubeResult.Success -> listOf(ytDlpMediaToItem(result.media, url))
+            is YouTubeResult.SuccessMultiple -> result.mediaList.map { ytDlpMediaToItem(it, url) }
+            is YouTubeResult.Error -> throw Exception("Tweet privé — échec yt-dlp: ${result.message}")
+        }
+    }
+
+    private suspend fun extractFromTikTok(url: String, cookiesFilePath: String? = null): List<MediaItem> {
+        android.util.Log.d("MediaRepository", "🎵 TikTok - extraction")
+
+        try {
+            val response = tikWmApi.getVideo(url)
+
+            if (response.code != 0 || response.data == null) {
+                throw Exception("Erreur TikWM: ${response.msg}")
+            }
+
+            val data = response.data
+            val videoUrl = data.play ?: data.wmplay ?: throw Exception("Aucune URL vidéo trouvée")
+
+            return listOf(
+                MediaItem(
+                    id = UUID.randomUUID().toString(),
+                    url = url,
+                    downloadUrl = videoUrl,
+                    thumbnailUrl = data.cover,
+                    type = MediaType.VIDEO,
+                    filename = generateFilename(data.title, "video"),
                 resolution = "Unknown",
                 qualityLabel = ""
             )
         )
+        } catch (e: Exception) {
+            android.util.Log.d("MediaRepository", "🔒 TikWM failed, trying yt-dlp fallback: ${e.message}")
+            return extractViaYtDlp(url, "TikTok", cookiesFilePath)
+        }
     }
 
     private suspend fun extractFromYouTube(url: String, cookiesFilePath: String? = null): List<MediaItem> {

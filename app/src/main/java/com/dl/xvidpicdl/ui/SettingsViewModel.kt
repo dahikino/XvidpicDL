@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dl.xvidpicdl.data.CookiePlatform
 import com.dl.xvidpicdl.data.SettingsDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -14,13 +15,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val settingsDataStore = SettingsDataStore(application)
 
-    val cookiesFileUri: Flow<String?> = settingsDataStore.cookiesFileUri
-    val cookiesFileName: Flow<String?> = settingsDataStore.cookiesFileName
+    fun cookiesFileName(platform: CookiePlatform): Flow<String?> =
+        settingsDataStore.cookiesFileName(platform)
 
-    fun onCookiesFileSelected(uri: Uri) {
+    fun onCookiesFileSelected(platform: CookiePlatform, uri: Uri) {
         val context = getApplication<Application>()
 
-        // Take persistent permission to access the file across app restarts
         try {
             context.contentResolver.takePersistableUriPermission(
                 uri,
@@ -30,17 +30,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             android.util.Log.w("SettingsViewModel", "Could not persist URI permission: ${e.message}")
         }
 
-        // Get the file name
         val fileName = getFileName(uri) ?: "cookies.txt"
 
         viewModelScope.launch {
-            settingsDataStore.setCookiesFile(uri.toString(), fileName)
+            settingsDataStore.setCookiesFile(platform, uri.toString(), fileName)
         }
     }
 
-    fun clearCookiesFile() {
+    fun clearCookiesFile(platform: CookiePlatform) {
         viewModelScope.launch {
-            settingsDataStore.clearCookiesFile()
+            settingsDataStore.clearCookiesFile(platform)
         }
     }
 
