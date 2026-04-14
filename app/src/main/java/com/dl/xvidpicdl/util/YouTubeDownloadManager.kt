@@ -37,7 +37,7 @@ class YouTubeDownloadManager(private val context: Context) {
                 tempDir.mkdirs()
             }
 
-            val tempFilename = "yt_${System.currentTimeMillis()}.mp4"
+            val tempFilename = DownloadRouting.createTempFilename(mediaItem.id)
             val tempFile = File(tempDir, tempFilename)
 
             android.util.Log.d("YouTubeDL", "Téléchargement: ${mediaItem.downloadUrl}")

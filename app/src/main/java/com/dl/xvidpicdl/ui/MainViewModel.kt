@@ -14,6 +14,7 @@ import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.util.DownloadManager
 import com.dl.xvidpicdl.util.YouTubeDownloadManager
 import com.dl.xvidpicdl.util.PlatformDetector
+import com.dl.xvidpicdl.util.DownloadRouting
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -161,13 +162,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // Use yt-dlp for YouTube/Facebook/Instagram videos,
                 // but direct HTTP for images (yt-dlp can't --merge-output-format images)
                 // Use yt-dlp for platforms that need merge/auth, direct HTTP otherwise
-                val useYtDlp = (platform in listOf(
-                    PlatformDetector.Platform.YOUTUBE,
-                    PlatformDetector.Platform.FACEBOOK,
-                    PlatformDetector.Platform.INSTAGRAM
-                ) || (platform == PlatformDetector.Platform.TWITTER && cookiesFilePath != null)
-                || (platform == PlatformDetector.Platform.TIKTOK && cookiesFilePath != null)
-                ) && mediaItem.type == com.dl.xvidpicdl.domain.model.MediaType.VIDEO
+                val useYtDlp = DownloadRouting.shouldUseYtDlp(
+                    platform = platform,
+                    mediaType = mediaItem.type,
+                    hasCookies = cookiesFilePath != null,
+                    downloadUrl = mediaItem.downloadUrl
+                )
 
                 val downloadFlow = if (useYtDlp) {
                     youTubeDownloadManager.downloadMedia(mediaItem, cookiesFilePath)
