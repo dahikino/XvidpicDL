@@ -38,7 +38,11 @@
     </path>
 
     <!-- Cercles décoratifs de fond -->
-    <circle cx="25" cy="84" r="13" fill="#14FFFFFF"/>
-    <circle cx="84" cy="80" r="15" fill="#0FFFFFFF"/>
+    <path
+        android:fillColor="#14FFFFFF"
+        android:pathData="M25,71 C32.18,71 38,76.82 38,84 C38,91.18 32.18,97 25,97 C17.82,97 12,91.18 12,84 C12,76.82 17.82,71 25,71 Z"/>
+    <path
+        android:fillColor="#0FFFFFFF"
+        android:pathData="M84,65 C92.28,65 99,71.72 99,80 C99,88.28 92.28,95 84,95 C75.72,95 69,88.28 69,80 C69,71.72 75.72,65 84,65 Z"/>
 
 </vector>

@@ -102,7 +102,7 @@ class MediaRepository(private val context: Context) {
             mediaItems.add(
                 MediaItem(
                     id = UUID.randomUUID().toString(),
-                    url = url,
+                    url = tweet.url ?: url,
                     downloadUrl = mediaUrl,
                     thumbnailUrl = if (mediaType == MediaType.VIDEO) media.url else null,
                     type = mediaType,
@@ -128,7 +128,7 @@ class MediaRepository(private val context: Context) {
             mediaItems.add(
                 MediaItem(
                     id = UUID.randomUUID().toString(),
-                    url = url,
+                    url = tweet.quote.url ?: url,
                     downloadUrl = mediaUrl,
                     thumbnailUrl = if (mediaType == MediaType.VIDEO) media.url else null,
                     type = mediaType,
@@ -225,6 +225,8 @@ class MediaRepository(private val context: Context) {
             else -> "Unknown"
         }
         val ext = if (media.isImage) media.ext else "mp4"
+        val isTwitter = url.contains("twitter.com", ignoreCase = true) || url.contains("x.com", ignoreCase = true)
+
         return MediaItem(
             id = UUID.randomUUID().toString(),
             url = url,
@@ -233,7 +235,10 @@ class MediaRepository(private val context: Context) {
             type = mediaType,
             filename = generateFilename(media.title, mediaType.name.lowercase(), resolutionLabel),
             resolution = resolutionLabel,
-            qualityLabel = media.qualityLabel
+            qualityLabel = media.qualityLabel,
+            tweetText = if (isTwitter) media.description ?: media.title else null,
+            tweetAuthor = if (isTwitter) media.uploader.takeIf { it.isNotBlank() } else null,
+            tweetAuthorHandle = if (isTwitter) media.uploaderId?.takeIf { it.isNotBlank() } else null
         )
     }
 

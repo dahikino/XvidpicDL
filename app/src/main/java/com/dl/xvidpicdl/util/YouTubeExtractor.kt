@@ -79,6 +79,9 @@ class YouTubeExtractor(private val context: Context) {
     private fun parseSingleEntry(json: JSONObject, originalUrl: String): YouTubeMedia {
         val title = json.optString("title", "Media")
         val uploader = json.optString("uploader", json.optString("channel", ""))
+        val uploaderId = json.optString("uploader_id").takeIf { it.isNotEmpty() }
+            ?: json.optString("channel_id").takeIf { it.isNotEmpty() }
+        val description = json.optString("description").takeIf { it.isNotBlank() }
         val thumbnail = json.optString("thumbnail").takeIf { it.isNotEmpty() }
         val duration = json.optLong("duration", 0)
         val ext = json.optString("ext", "mp4")
@@ -104,6 +107,8 @@ class YouTubeExtractor(private val context: Context) {
             url = originalUrl,
             title = title,
             uploader = uploader,
+            uploaderId = uploaderId,
+            description = description,
             thumbnail = thumbnail,
             duration = duration,
             height = bestHeight,
@@ -145,7 +150,9 @@ data class YouTubeMedia(
     val height: Int,
     val qualityLabel: String,
     val ext: String = "mp4",
-    val directUrl: String? = null
+    val directUrl: String? = null,
+    val uploaderId: String? = null,
+    val description: String? = null
 ) {
     val isImage: Boolean get() = ext in listOf("jpg", "jpeg", "png", "webp", "gif")
 }

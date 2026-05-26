@@ -74,10 +74,14 @@ class YouTubeDownloadManager(private val context: Context) {
             }
 
             android.util.Log.d("YouTubeDL", "Déplacement vers galerie...")
-            val savedUri = saveToGallery(tempFile, mediaItem.filename)
+            val xPostBundle = XPostBundleFormatter.from(mediaItem)
+            val savedUri = saveToGallery(tempFile, mediaItem.filename, xPostBundle)
             tempFile.delete()
 
             if (savedUri != null) {
+                if (xPostBundle != null) {
+                    XPostBundleStorage.savePostFilesOnce(context, xPostBundle)
+                }
                 android.util.Log.d("YouTubeDL", "Sauvegardé: $savedUri")
                 emit(mediaItem.copy(status = DownloadStatus.COMPLETED, progress = 100, fileUri = savedUri))
             } else {
@@ -90,17 +94,24 @@ class YouTubeDownloadManager(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun saveToGallery(sourceFile: File, filename: String): String? {
+    private fun saveToGallery(sourceFile: File, filename: String, xPostBundle: XPostBundle?): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val contentResolver = context.contentResolver
-                val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val collection = if (xPostBundle != null) {
+                    MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                } else {
+                    MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                }
+                val relativePath = xPostBundle?.let {
+                    Environment.DIRECTORY_DOWNLOADS + "/" + it.mediaRelativePath
+                } ?: Environment.DIRECTORY_MOVIES + "/XvidpicDL"
 
                 val contentValues = ContentValues().apply {
-                    put(MediaStore.Video.Media.DISPLAY_NAME, filename)
-                    put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/XvidpicDL")
-                    put(MediaStore.Video.Media.IS_PENDING, 1)
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
 
                 val uri = contentResolver.insert(collection, contentValues) ?: return null
@@ -112,12 +123,17 @@ class YouTubeDownloadManager(private val context: Context) {
                 }
 
                 contentValues.clear()
-                contentValues.put(MediaStore.Video.Media.IS_PENDING, 0)
+                contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 contentResolver.update(uri, contentValues, null, null)
 
                 uri.toString()
             } else {
-                val directory = File(
+                val directory = xPostBundle?.let {
+                    File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        it.mediaRelativePath
+                    )
+                } ?: File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
                     "XvidpicDL"
                 )

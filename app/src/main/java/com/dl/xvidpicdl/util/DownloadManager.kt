@@ -43,19 +43,25 @@ class DownloadManager(private val context: Context) {
 
             val contentLength = body.contentLength()
             val inputStream = body.byteStream()
+            val xPostBundle = XPostBundleFormatter.from(mediaItem)
 
             val savedUri = saveToGallery(
                 context = context,
                 filename = mediaItem.filename,
                 mediaType = mediaItem.type,
                 inputStream = inputStream,
-                contentLength = contentLength
+                contentLength = contentLength,
+                xPostBundle = xPostBundle
             ) { progress ->
                 // Progress updates would require a more complex callback mechanism
             }
 
             if (savedUri != null) {
-                saveTweetText(mediaItem)
+                if (xPostBundle != null) {
+                    XPostBundleStorage.savePostFilesOnce(context, xPostBundle)
+                } else {
+                    saveTweetText(mediaItem)
+                }
                 emit(mediaItem.copy(status = DownloadStatus.COMPLETED, progress = 100, fileUri = savedUri))
             } else {
                 emit(mediaItem.copy(status = DownloadStatus.FAILED))
@@ -73,32 +79,31 @@ class DownloadManager(private val context: Context) {
         mediaType: MediaType,
         inputStream: java.io.InputStream,
         contentLength: Long,
+        xPostBundle: XPostBundle?,
         onProgress: (Int) -> Unit
     ): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 // Use MediaStore for Android 10+
                 val contentResolver = context.contentResolver
-
-                val mimeType = when (mediaType) {
-                    MediaType.VIDEO -> "video/mp4"
-                    MediaType.GIF -> "image/gif"
-                    MediaType.IMAGE -> "image/jpeg"
+                val collection = if (xPostBundle != null) {
+                    MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                } else {
+                    when (mediaType) {
+                        MediaType.VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                        else -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    }
                 }
-
-                val collection = when (mediaType) {
-                    MediaType.VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                    else -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                }
-
-                val relativePath = when (mediaType) {
+                val relativePath = xPostBundle?.let {
+                    Environment.DIRECTORY_DOWNLOADS + "/" + it.mediaRelativePath
+                } ?: when (mediaType) {
                     MediaType.VIDEO -> Environment.DIRECTORY_MOVIES + "/XvidpicDL"
                     else -> Environment.DIRECTORY_PICTURES + "/XvidpicDL"
                 }
 
                 val contentValues = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mediaType.toMimeType())
                     put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
@@ -128,7 +133,12 @@ class DownloadManager(private val context: Context) {
                 uri.toString()
             } else {
                 // Legacy storage for older Android versions
-                val directory = when (mediaType) {
+                val directory = xPostBundle?.let {
+                    File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        it.mediaRelativePath
+                    )
+                } ?: when (mediaType) {
                     MediaType.VIDEO -> File(
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
                         "XvidpicDL"
@@ -187,35 +197,23 @@ class DownloadManager(private val context: Context) {
                 append("\n\nSource: ${mediaItem.url}")
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val contentResolver = context.contentResolver
-                val contentValues = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, txtFilename)
-                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/XvidpicDL")
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-
-                val uri = contentResolver.insert(
-                    MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
-                    contentValues
-                ) ?: return
-
-                contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
-
-                contentValues.clear()
-                contentValues.put(MediaStore.Downloads.IS_PENDING, 0)
-                contentResolver.update(uri, contentValues, null, null)
-            } else {
-                val directory = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-                    "XvidpicDL"
-                )
-                if (!directory.exists()) directory.mkdirs()
-                File(directory, txtFilename).writeText(content)
-            }
+            XPostBundleStorage.saveTextToDownloads(
+                context = context,
+                relativePath = "XvidpicDL",
+                filename = txtFilename,
+                mimeType = "text/plain",
+                content = content
+            )
         } catch (e: Exception) {
             android.util.Log.w("DownloadManager", "Failed to save tweet text: ${e.message}")
+        }
+    }
+
+    private fun MediaType.toMimeType(): String {
+        return when (this) {
+            MediaType.VIDEO -> "video/mp4"
+            MediaType.GIF -> "image/gif"
+            MediaType.IMAGE -> "image/jpeg"
         }
     }
 }
