@@ -18,6 +18,7 @@ import com.dl.xvidpicdl.util.PlatformDetector
 import com.dl.xvidpicdl.util.DownloadRouting
 import com.dl.xvidpicdl.util.SavedXPost
 import com.dl.xvidpicdl.util.SavedXPostSharePlanner
+import com.dl.xvidpicdl.util.XPostTextPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -227,13 +228,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun repostSavedXPost(post: SavedXPost) {
+        shareSavedXPost(post, post.text)
+    }
+
+    fun repostShortSavedXPost(post: SavedXPost) {
+        shareSavedXPost(post, XPostTextPolicy.shortShareText(post.text))
+    }
+
+    private fun shareSavedXPost(post: SavedXPost, text: String) {
         try {
             val context = getApplication<Application>()
             val mediaUris = ArrayList(post.media.map { Uri.parse(it.uri) })
             val sharePlan = SavedXPostSharePlanner.plan(post.media)
             val baseIntent = Intent(sharePlan.action).apply {
                 type = sharePlan.mimeType
-                putExtra(Intent.EXTRA_TEXT, post.text)
+                putExtra(Intent.EXTRA_TEXT, text)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
                 when {

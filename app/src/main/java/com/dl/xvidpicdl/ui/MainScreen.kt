@@ -67,6 +67,7 @@ import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.domain.model.MediaType
 import com.dl.xvidpicdl.util.SavedXPost
 import com.dl.xvidpicdl.util.PlatformDetector
+import com.dl.xvidpicdl.util.XPostTextPolicy
 
 @Composable
 fun MainScreen(
@@ -206,7 +207,8 @@ fun MainScreen(
                     savedPosts = uiState.savedXPosts,
                     isLoading = uiState.isSavedPostsLoading,
                     onRefresh = { viewModel.loadSavedXPosts() },
-                    onRepost = { viewModel.repostSavedXPost(it) }
+                    onRepost = { viewModel.repostSavedXPost(it) },
+                    onRepostShort = { viewModel.repostShortSavedXPost(it) }
                 )
             } else {
             // URL Input
@@ -360,7 +362,8 @@ fun SavedXPostsSection(
     savedPosts: List<SavedXPost>,
     isLoading: Boolean,
     onRefresh: () -> Unit,
-    onRepost: (SavedXPost) -> Unit
+    onRepost: (SavedXPost) -> Unit,
+    onRepostShort: (SavedXPost) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -429,7 +432,11 @@ fun SavedXPostsSection(
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     items(savedPosts) { post ->
-                        SavedXPostCard(post = post, onRepost = { onRepost(post) })
+                        SavedXPostCard(
+                            post = post,
+                            onRepost = { onRepost(post) },
+                            onRepostShort = { onRepostShort(post) }
+                        )
                     }
                 }
             }
@@ -440,8 +447,11 @@ fun SavedXPostsSection(
 @Composable
 fun SavedXPostCard(
     post: SavedXPost,
-    onRepost: () -> Unit
+    onRepost: () -> Unit,
+    onRepostShort: () -> Unit
 ) {
+    val textStatus = XPostTextPolicy.status(post.text)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -489,6 +499,22 @@ fun SavedXPostCard(
                 overflow = TextOverflow.Ellipsis
             )
 
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = if (textStatus.overLimit) {
+                    "Texte long: ${textStatus.count}/${textStatus.limit}. X peut surligner le dépassement en rouge."
+                } else {
+                    "Texte: ${textStatus.count}/${textStatus.limit}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (textStatus.overLimit) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+
             if (!post.sourceUrl.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
@@ -502,6 +528,20 @@ fun SavedXPostCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            if (textStatus.overLimit) {
+                Button(
+                    onClick = onRepostShort,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(imageVector = Icons.Default.Share, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Reposter version courte")
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
             Button(
                 onClick = onRepost,
                 modifier = Modifier.fillMaxWidth(),
@@ -509,7 +549,7 @@ fun SavedXPostCard(
             ) {
                 Icon(imageVector = Icons.Default.Share, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Reposter sur X")
+                Text(if (textStatus.overLimit) "Reposter texte complet" else "Reposter sur X")
             }
         }
     }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.dl.xvidpicdl"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.0.7"
+        versionCode = 25
+        versionName = "2.0.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
