@@ -1,20 +1,23 @@
 package com.dl.xvidpicdl.ui
 
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dl.xvidpicdl.data.CookiePlatform
 import com.dl.xvidpicdl.data.SettingsDataStore
 import com.dl.xvidpicdl.data.repository.MediaRepository
+import com.dl.xvidpicdl.data.repository.SavedXPostRepository
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.util.DownloadManager
 import com.dl.xvidpicdl.util.YouTubeDownloadManager
 import com.dl.xvidpicdl.util.PlatformDetector
 import com.dl.xvidpicdl.util.DownloadRouting
+import com.dl.xvidpicdl.util.SavedXPost
+import com.dl.xvidpicdl.util.SavedXPostSharePlanner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +33,9 @@ data class MainUiState(
     val mediaItems: List<MediaItem> = emptyList(),
     val downloadedCount: Int = 0,
     val showSuccess: Boolean = false,
-    val detectedPlatform: PlatformDetector.Platform = PlatformDetector.Platform.UNKNOWN
+    val detectedPlatform: PlatformDetector.Platform = PlatformDetector.Platform.UNKNOWN,
+    val savedXPosts: List<SavedXPost> = emptyList(),
+    val isSavedPostsLoading: Boolean = false
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,6 +44,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val downloadManager = DownloadManager(application)
     private val youTubeDownloadManager = YouTubeDownloadManager(application)
     private val settingsDataStore = SettingsDataStore(application)
+    private val savedXPostRepository = SavedXPostRepository(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -201,6 +207,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissError() {
         _uiState.update { it.copy(error = null) }
+    }
+
+    fun loadSavedXPosts() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavedPostsLoading = true, error = null) }
+            try {
+                val posts = savedXPostRepository.loadSavedPosts()
+                _uiState.update { it.copy(savedXPosts = posts, isSavedPostsLoading = false) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSavedPostsLoading = false,
+                        error = "Impossible de charger les posts X sauvegardés: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun repostSavedXPost(post: SavedXPost) {
+        try {
+            val context = getApplication<Application>()
+            val mediaUris = ArrayList(post.media.map { Uri.parse(it.uri) })
+            val sharePlan = SavedXPostSharePlanner.plan(post.media)
+            val baseIntent = Intent(sharePlan.action).apply {
+                type = sharePlan.mimeType
+                putExtra(Intent.EXTRA_TEXT, post.text)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+                when {
+                    mediaUris.size == 1 -> putExtra(Intent.EXTRA_STREAM, mediaUris.first())
+                    mediaUris.size > 1 -> putParcelableArrayListExtra(Intent.EXTRA_STREAM, mediaUris)
+                }
+            }
+
+            try {
+                context.startActivity(Intent(baseIntent).setPackage("com.twitter.android"))
+            } catch (_: ActivityNotFoundException) {
+                context.startActivity(
+                    Intent.createChooser(baseIntent, "Reposter sur X").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            _uiState.update { it.copy(error = "Impossible de préparer le repost: ${e.message}") }
+        }
     }
 
     fun openMediaFile(mediaItem: MediaItem) {

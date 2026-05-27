@@ -26,7 +26,9 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,7 +50,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dl.xvidpicdl.domain.model.DownloadStatus
 import com.dl.xvidpicdl.domain.model.MediaItem
 import com.dl.xvidpicdl.domain.model.MediaType
+import com.dl.xvidpicdl.util.SavedXPost
 import com.dl.xvidpicdl.util.PlatformDetector
 
 @Composable
@@ -73,6 +78,7 @@ fun MainScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboardManager = LocalClipboardManager.current
+    var showSavedPosts by remember { mutableStateOf(false) }
 
     // Handle shared URL from other apps - auto download if requested
     LaunchedEffect(sharedUrl, autoDownload) {
@@ -99,6 +105,12 @@ fun MainScreen(
         uiState.error?.let {
             snackbarHostState.showSnackbar(message = it)
             viewModel.dismissError()
+        }
+    }
+
+    LaunchedEffect(showSavedPosts) {
+        if (showSavedPosts) {
+            viewModel.loadSavedXPosts()
         }
     }
 
@@ -160,6 +172,43 @@ fun MainScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { showSavedPosts = false },
+                    modifier = Modifier.weight(1f),
+                    enabled = showSavedPosts
+                ) {
+                    Icon(imageVector = Icons.Default.Download, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Télécharger")
+                }
+                Button(
+                    onClick = {
+                        showSavedPosts = true
+                        viewModel.loadSavedXPosts()
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = !showSavedPosts
+                ) {
+                    Icon(imageVector = Icons.Default.VideoLibrary, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Posts X")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (showSavedPosts) {
+                SavedXPostsSection(
+                    savedPosts = uiState.savedXPosts,
+                    isLoading = uiState.isSavedPostsLoading,
+                    onRefresh = { viewModel.loadSavedXPosts() },
+                    onRepost = { viewModel.repostSavedXPost(it) }
+                )
+            } else {
             // URL Input
             OutlinedTextField(
                 value = uiState.url,
@@ -300,6 +349,167 @@ fun MainScreen(
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
+            }
+            }
+        }
+    }
+}
+
+@Composable
+fun SavedXPostsSection(
+    savedPosts: List<SavedXPost>,
+    isLoading: Boolean,
+    onRefresh: () -> Unit,
+    onRepost: (SavedXPost) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Posts X sauvegardés (${savedPosts.size})",
+                style = MaterialTheme.typography.titleMedium
+            )
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Rafraîchir"
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        when {
+            isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            savedPosts.isEmpty() -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VideoLibrary,
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Aucun post X sauvegardé",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Téléchargez un post X pour créer un bundle avec post.txt, post.json et médias.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    items(savedPosts) { post ->
+                        SavedXPostCard(post = post, onRepost = { onRepost(post) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SavedXPostCard(
+    post: SavedXPost,
+    onRepost: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = post.authorHandle?.let { "@$it" } ?: post.id,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (!post.authorName.isNullOrBlank()) {
+                        Text(
+                            text = post.authorName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Text(
+                    text = "${post.media.size} média(s)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = post.text,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            if (!post.sourceUrl.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = post.sourceUrl,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(
+                onClick = onRepost,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Icon(imageVector = Icons.Default.Share, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Reposter sur X")
             }
         }
     }
