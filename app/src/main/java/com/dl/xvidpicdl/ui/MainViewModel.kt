@@ -41,6 +41,10 @@ data class MainUiState(
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
+    private companion object {
+        const val TWITTER_PACKAGE = "com.twitter.android"
+    }
+
     private val mediaRepository = MediaRepository(application)
     private val downloadManager = DownloadManager(application)
     private val youTubeDownloadManager = YouTubeDownloadManager(application)
@@ -238,30 +242,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun shareSavedXPost(post: SavedXPost, text: String) {
         try {
             val context = getApplication<Application>()
-            val mediaUris = ArrayList(post.media.map { Uri.parse(it.uri) })
-            val sharePlan = SavedXPostSharePlanner.plan(post.media)
-            val baseIntent = Intent(sharePlan.action).apply {
-                type = sharePlan.mimeType
-                putExtra(Intent.EXTRA_TEXT, text)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-                when {
-                    mediaUris.size == 1 -> putExtra(Intent.EXTRA_STREAM, mediaUris.first())
-                    mediaUris.size > 1 -> putParcelableArrayListExtra(Intent.EXTRA_STREAM, mediaUris)
+            // Try to open the X composer directly ("create a post"). X declares no
+            // ACTION_SEND_MULTIPLE + video/* share filter, so a multi-video post whose plan is
+            // SEND_MULTIPLE video/* previously threw ActivityNotFoundException on the single launch
+            // attempt and silently dropped to the generic share sheet. Try concrete candidates
+            // (richest first) and launch the first the X app accepts — a multi-video post degrades to
+            // a single-video ACTION_SEND, which X handles.
+            //
+            // We launch by explicit package rather than querying PackageManager on purpose: launching
+            // an explicit package is not subject to Android 11+ package-visibility filtering, so this
+            // works without a <queries> manifest entry (matching the previously working single launch).
+            for (attempt in SavedXPostSharePlanner.xComposeAttempts(post.media)) {
+                val intent = buildSendIntent(attempt.action, attempt.mimeType, text, attempt.media)
+                    .setPackage(TWITTER_PACKAGE)
+                try {
+                    context.startActivity(intent)
+                    return
+                } catch (_: ActivityNotFoundException) {
+                    // X can't handle this action+type (or isn't installed) — try the next candidate.
                 }
             }
 
-            try {
-                context.startActivity(Intent(baseIntent).setPackage("com.twitter.android"))
-            } catch (_: ActivityNotFoundException) {
-                context.startActivity(
-                    Intent.createChooser(baseIntent, "Reposter sur X").apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                )
-            }
+            // X is not installed → generic Android share sheet.
+            val sharePlan = SavedXPostSharePlanner.plan(post.media)
+            val baseIntent = buildSendIntent(sharePlan.action, sharePlan.mimeType, text, post.media)
+            context.startActivity(
+                Intent.createChooser(baseIntent, "Reposter sur X").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
         } catch (e: Exception) {
             _uiState.update { it.copy(error = "Impossible de préparer le repost: ${e.message}") }
+        }
+    }
+
+    private fun buildSendIntent(
+        action: String,
+        mimeType: String,
+        text: String,
+        media: List<com.dl.xvidpicdl.util.SavedXPostMedia>
+    ): Intent {
+        val mediaUris = ArrayList(media.map { Uri.parse(it.uri) })
+        return Intent(action).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_TEXT, text)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+            when {
+                mediaUris.size == 1 -> putExtra(Intent.EXTRA_STREAM, mediaUris.first())
+                mediaUris.size > 1 -> putParcelableArrayListExtra(Intent.EXTRA_STREAM, mediaUris)
+            }
         }
     }
 
