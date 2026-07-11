@@ -78,7 +78,7 @@ class MediaRepository(private val context: Context) {
             val isPrivate = errorBody.contains("PRIVATE_TWEET") || e.code() == 401
             if (isPrivate || e.code() == 404) {
                 android.util.Log.d("MediaRepository", "🔒 FxTwitter failed (${e.code()}), trying yt-dlp fallback...")
-                return extractTwitterViaYtDlp(url, cookiesFilePath)
+                return extractTwitterViaYtDlp(url, cookiesFilePath, isPrivate = isPrivate)
             }
             throw Exception("Erreur Twitter (${e.code()}): ${e.message()}")
         }
@@ -145,9 +145,22 @@ class MediaRepository(private val context: Context) {
         return mediaItems
     }
 
-    private suspend fun extractTwitterViaYtDlp(url: String, cookiesFilePath: String?): List<MediaItem> {
+    private suspend fun extractTwitterViaYtDlp(
+        url: String,
+        cookiesFilePath: String?,
+        isPrivate: Boolean
+    ): List<MediaItem> {
         if (cookiesFilePath == null) {
-            throw Exception("Tweet privé ou protégé. Configurez un fichier cookies X/Twitter dans les paramètres pour y accéder.")
+            // FxTwitter 404 means the tweet is deleted / non-existent / unavailable — cookies can't
+            // recover it, so only suggest configuring cookies for genuinely private (401 /
+            // PRIVATE_TWEET) tweets.
+            throw Exception(
+                if (isPrivate) {
+                    "Tweet privé ou protégé. Configurez un fichier cookies X/Twitter dans les paramètres pour y accéder."
+                } else {
+                    "Tweet introuvable : supprimé, inexistant ou indisponible."
+                }
+            )
         }
 
         android.util.Log.d("MediaRepository", "🔄 Twitter fallback via yt-dlp avec cookies")
@@ -156,7 +169,13 @@ class MediaRepository(private val context: Context) {
         return when (result) {
             is YouTubeResult.Success -> listOf(ytDlpMediaToItem(result.media, url))
             is YouTubeResult.SuccessMultiple -> result.mediaList.map { ytDlpMediaToItem(it, url) }
-            is YouTubeResult.Error -> throw Exception("Tweet privé — échec yt-dlp: ${result.message}")
+            is YouTubeResult.Error -> throw Exception(
+                if (isPrivate) {
+                    "Tweet privé — échec yt-dlp : ${result.message}"
+                } else {
+                    "Tweet introuvable ou indisponible — échec yt-dlp : ${result.message}"
+                }
+            )
         }
     }
 
