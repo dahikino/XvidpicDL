@@ -13,8 +13,8 @@ android {
         applicationId = "com.dl.xvidpicdl"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "2.0.8"
+        versionCode = 26
+        versionName = "2.0.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -92,9 +92,12 @@ dependencies {
     // DataStore
     implementation(libs.androidx.datastore.preferences)
 
-    // YoutubeDL for YouTube video extraction (high quality 1080p+)
+    // YoutubeDL + FFmpeg for YouTube/Facebook/Instagram video extraction & 1080p+ audio/video merging
     implementation(files("../libs/youtubedl-common-0.18.1.aar"))
     implementation(files("../libs/youtubedl-android-0.18.1.aar"))
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1") {
+        exclude(group = "io.github.junkfood02.youtubedl-android", module = "common")
+    }
 
     // Dependencies required by youtubedl-android
     implementation("com.fasterxml.jackson.core:jackson-databind:2.15.2")

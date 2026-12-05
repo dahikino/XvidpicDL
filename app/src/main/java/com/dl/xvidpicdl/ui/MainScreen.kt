@@ -220,6 +220,8 @@ fun MainScreen(
                         PlatformDetector.Platform.TWITTER -> "𝕏 "
                         PlatformDetector.Platform.TIKTOK -> "🎵 "
                         PlatformDetector.Platform.YOUTUBE -> "▶ "
+                        PlatformDetector.Platform.FACEBOOK -> "📘 "
+                        PlatformDetector.Platform.INSTAGRAM -> "📷 "
                         else -> ""
                     }
                     Text("${platformIcon}URL du contenu")

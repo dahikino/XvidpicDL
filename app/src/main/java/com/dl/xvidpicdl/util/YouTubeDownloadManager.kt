@@ -16,44 +16,54 @@ import kotlinx.coroutines.flow.flowOn
 import java.io.File
 
 /**
- * Gestionnaire de téléchargement spécialisé pour YouTube
- * Utilise yt-dlp pour télécharger et fusionner vidéo+audio en haute qualité (1080p+)
+ * Gestionnaire de téléchargement via yt-dlp (YouTube, Shorts, Facebook, Instagram, fallback authentifié).
+ * Fusionne vidéo+audio en haute qualité (1080p+) via FFmpeg lorsque disponible, avec repli progressif sûr.
  */
 class YouTubeDownloadManager(private val context: Context) {
 
-    companion object {
-        // Format: meilleure vidéo >=1080p + meilleur audio, avec fallbacks
-        private const val FORMAT_SELECTOR = "bestvideo[height>=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height>=1080]+bestaudio/best[height>=1080]/bestvideo+bestaudio/best"
-    }
-
-    fun downloadMedia(mediaItem: MediaItem, cookiesFilePath: String? = null): Flow<MediaItem> = flow {
+    fun downloadMedia(
+        mediaItem: MediaItem,
+        cookiesFilePath: String? = null,
+        isMultiItem: Boolean = false
+    ): Flow<MediaItem> = flow {
         emit(mediaItem.copy(status = DownloadStatus.DOWNLOADING, progress = 0))
 
+        var jobDir: File? = null
         try {
             YoutubeDLInitializer.initialize(context)
+            val hasFfmpeg = YoutubeDLInitializer.isFfmpegAvailable()
 
-            val tempDir = File(context.cacheDir, "youtube_downloads")
-            if (!tempDir.exists()) {
-                tempDir.mkdirs()
+            val tempRoot = File(context.cacheDir, "youtube_downloads")
+            if (!tempRoot.exists()) {
+                tempRoot.mkdirs()
             }
 
-            val tempFilename = DownloadRouting.createTempFilename(mediaItem.id)
-            val tempFile = File(tempDir, tempFilename)
+            jobDir = File(tempRoot, DownloadRouting.createTempDirName(mediaItem.id)).apply {
+                mkdirs()
+            }
 
-            android.util.Log.d("YouTubeDL", "Téléchargement: ${mediaItem.downloadUrl}")
+            val targetUrl = DownloadRouting.ytDlpTargetUrl(
+                pageUrl = mediaItem.url,
+                downloadUrl = mediaItem.downloadUrl,
+                isMultiItem = isMultiItem
+            )
+            val outputTemplate = File(jobDir, "media.%(ext)s").absolutePath
+            val formatSelector = DownloadRouting.formatSelector(hasFfmpeg)
+
+            android.util.Log.d("YouTubeDL", "Téléchargement (ffmpeg=$hasFfmpeg): $targetUrl")
             if (cookiesFilePath != null) {
                 android.util.Log.d("YouTubeDL", "Utilisation cookies: $cookiesFilePath")
             }
 
-            val request = YoutubeDLRequest(mediaItem.downloadUrl).apply {
-                addOption("-f", FORMAT_SELECTOR)
-                addOption("-o", tempFile.absolutePath)
+            val request = YoutubeDLRequest(targetUrl).apply {
+                addOption("-f", formatSelector)
+                addOption("-o", outputTemplate)
                 addOption("--no-playlist")
                 addOption("--no-warnings")
                 addOption("--no-check-certificates")
-                addOption("--merge-output-format", "mp4")
-                addOption("--extractor-args", "youtube:player_client=android")
-                // Add cookies file if provided
+                if (DownloadRouting.shouldMergeOutput(hasFfmpeg)) {
+                    addOption("--merge-output-format", "mp4")
+                }
                 cookiesFilePath?.let { addOption("--cookies", it) }
             }
 
@@ -67,23 +77,34 @@ class YouTubeDownloadManager(private val context: Context) {
                 return@flow
             }
 
-            if (!tempFile.exists()) {
-                android.util.Log.e("YouTubeDL", "Fichier temp introuvable")
+            val downloadedFile = findDownloadedMediaFile(jobDir)
+            if (downloadedFile == null || !downloadedFile.exists() || downloadedFile.length() == 0L) {
+                android.util.Log.e("YouTubeDL", "Fichier téléchargé introuvable dans ${jobDir.absolutePath}")
                 emit(mediaItem.copy(status = DownloadStatus.FAILED))
                 return@flow
             }
 
-            android.util.Log.d("YouTubeDL", "Déplacement vers galerie...")
+            val finalExt = downloadedFile.extension.lowercase().ifBlank { "mp4" }
+            val finalFilename = replaceExtension(mediaItem.filename, finalExt)
+            val mimeType = mimeTypeForExtension(finalExt)
+
+            android.util.Log.d("YouTubeDL", "Déplacement vers galerie: $finalFilename ($mimeType)")
             val xPostBundle = XPostBundleFormatter.from(mediaItem)
-            val savedUri = saveToGallery(tempFile, mediaItem.filename, xPostBundle)
-            tempFile.delete()
+            val savedUri = saveToGallery(downloadedFile, finalFilename, mimeType, xPostBundle)
 
             if (savedUri != null) {
                 if (xPostBundle != null) {
                     XPostBundleStorage.savePostFilesOnce(context, xPostBundle)
                 }
                 android.util.Log.d("YouTubeDL", "Sauvegardé: $savedUri")
-                emit(mediaItem.copy(status = DownloadStatus.COMPLETED, progress = 100, fileUri = savedUri))
+                emit(
+                    mediaItem.copy(
+                        filename = finalFilename,
+                        status = DownloadStatus.COMPLETED,
+                        progress = 100,
+                        fileUri = savedUri
+                    )
+                )
             } else {
                 emit(mediaItem.copy(status = DownloadStatus.FAILED))
             }
@@ -91,10 +112,43 @@ class YouTubeDownloadManager(private val context: Context) {
         } catch (e: Exception) {
             android.util.Log.e("YouTubeDL", "Erreur: ${e.message}", e)
             emit(mediaItem.copy(status = DownloadStatus.FAILED))
+        } finally {
+            jobDir?.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun saveToGallery(sourceFile: File, filename: String, xPostBundle: XPostBundle?): String? {
+    private fun findDownloadedMediaFile(jobDir: File): File? {
+        val candidates = jobDir.listFiles()
+            ?.filter { file ->
+                file.isFile &&
+                    !file.name.endsWith(".part", ignoreCase = true) &&
+                    !file.name.endsWith(".ytdl", ignoreCase = true)
+            }
+            .orEmpty()
+        return candidates.firstOrNull { it.extension.equals("mp4", ignoreCase = true) }
+            ?: candidates.maxByOrNull { it.length() }
+    }
+
+    private fun replaceExtension(filename: String, newExt: String): String {
+        val base = filename.substringBeforeLast('.', filename)
+        return "$base.$newExt"
+    }
+
+    private fun mimeTypeForExtension(ext: String): String {
+        return when (ext.lowercase()) {
+            "webm" -> "video/webm"
+            "mkv" -> "video/x-matroska"
+            "mov" -> "video/quicktime"
+            else -> "video/mp4"
+        }
+    }
+
+    private fun saveToGallery(
+        sourceFile: File,
+        filename: String,
+        mimeType: String,
+        xPostBundle: XPostBundle?
+    ): String? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val contentResolver = context.contentResolver
@@ -109,7 +163,7 @@ class YouTubeDownloadManager(private val context: Context) {
 
                 val contentValues = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                     put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }

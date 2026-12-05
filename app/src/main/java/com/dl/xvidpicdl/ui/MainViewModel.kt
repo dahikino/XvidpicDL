@@ -18,6 +18,7 @@ import com.dl.xvidpicdl.util.PlatformDetector
 import com.dl.xvidpicdl.util.DownloadRouting
 import com.dl.xvidpicdl.util.SavedXPost
 import com.dl.xvidpicdl.util.SavedXPostSharePlanner
+import com.dl.xvidpicdl.util.UrlResolver
 import com.dl.xvidpicdl.util.XPostTextPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,24 +97,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, mediaItems = emptyList()) }
 
-            // Get cookies file path for the detected platform
-            val platform = PlatformDetector.detectPlatform(url)
+            // Resolve short/share URLs first so we detect the true destination platform and cookies
+            val resolvedUrl = UrlResolver.resolve(url)
+            val platform = PlatformDetector.detectPlatform(resolvedUrl)
+            if (platform == PlatformDetector.Platform.UNKNOWN) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = "Ce lien raccourci ne mène pas vers une plateforme supportée"
+                    )
+                }
+                return@launch
+            }
+            _uiState.update { it.copy(detectedPlatform = platform) }
+
             val cookiePlatform = when (platform) {
                 PlatformDetector.Platform.YOUTUBE -> CookiePlatform.YOUTUBE
                 PlatformDetector.Platform.TWITTER -> CookiePlatform.TWITTER
                 PlatformDetector.Platform.FACEBOOK -> CookiePlatform.FACEBOOK
                 PlatformDetector.Platform.INSTAGRAM -> CookiePlatform.INSTAGRAM
                 PlatformDetector.Platform.TIKTOK -> CookiePlatform.TIKTOK
-                else -> null
+                PlatformDetector.Platform.UNKNOWN -> null
             }
             val cookiesFilePath = cookiePlatform?.let { getCookiesFilePath(it) }
 
-            val result = mediaRepository.extractMediaInfo(url, cookiesFilePath)
+            val result = mediaRepository.extractMediaInfo(resolvedUrl, cookiesFilePath)
 
             result.fold(
                 onSuccess = { mediaItems ->
                     _uiState.update { it.copy(mediaItems = mediaItems, isLoading = false) }
-                    downloadAllMedia(mediaItems, cookiesFilePath)
+                    downloadAllMedia(mediaItems, platform, cookiesFilePath)
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -164,15 +177,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun downloadAllMedia(mediaItems: List<MediaItem>, cookiesFilePath: String? = null) {
-        val platform = _uiState.value.detectedPlatform
+    private fun downloadAllMedia(
+        mediaItems: List<MediaItem>,
+        platform: PlatformDetector.Platform = _uiState.value.detectedPlatform,
+        cookiesFilePath: String? = null
+    ) {
+        val isMultiItem = mediaItems.size > 1
 
         mediaItems.forEach { mediaItem ->
             viewModelScope.launch {
-                // Utiliser YouTubeDownloadManager pour YouTube (téléchargement via yt-dlp)
-                // Use yt-dlp for YouTube/Facebook/Instagram videos,
-                // but direct HTTP for images (yt-dlp can't --merge-output-format images)
-                // Use yt-dlp for platforms that need merge/auth, direct HTTP otherwise
                 val useYtDlp = DownloadRouting.shouldUseYtDlp(
                     platform = platform,
                     mediaType = mediaItem.type,
@@ -181,7 +194,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
 
                 val downloadFlow = if (useYtDlp) {
-                    youTubeDownloadManager.downloadMedia(mediaItem, cookiesFilePath)
+                    youTubeDownloadManager.downloadMedia(mediaItem, cookiesFilePath, isMultiItem = isMultiItem)
                 } else {
                     downloadManager.downloadMedia(mediaItem)
                 }

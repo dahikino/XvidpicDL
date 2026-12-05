@@ -75,11 +75,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleSharedIntent(intent: Intent?): String? {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             return intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
                 val extracted = PlatformDetector.extractUrlFromText(text)
-                // Only return if we found a valid platform URL
-                if (PlatformDetector.detectPlatform(extracted) != PlatformDetector.Platform.UNKNOWN) extracted else null
+                if (PlatformDetector.detectPlatform(extracted) != PlatformDetector.Platform.UNKNOWN ||
+                    PlatformDetector.isShortenerUrl(extracted)
+                ) {
+                    extracted
+                } else {
+                    null
+                }
             }
         }
         return null
